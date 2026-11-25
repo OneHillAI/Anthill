@@ -42,7 +42,7 @@
     <a href="{{ row.href }}">Open {{ 'the page' if row.kind == 'page' else 'the original' }}</a>
     {% if row.text_href %}<span class="text-muted">&middot;</span> <a href="{{ row.text_href }}">text read from it</a>{% endif %}
     {% if can_edit and row.edit_href %}<span class="text-muted">&middot;</span> <a href="{{ row.edit_href }}">Edit</a>{% endif %}
-    {% if can_edit %}<span class="text-muted">&middot;</span> <a href="{{ row.remove_href }}">Remove</a>{% endif %}
+    {% if can_edit and row.remove_href %}<span class="text-muted">&middot;</span> <a href="{{ row.remove_href }}">Remove</a>{% endif %}
   </p>
 </div>
 <style>
