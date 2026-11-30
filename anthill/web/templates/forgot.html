@@ -10,10 +10,7 @@
   <div class="auth-box">
     {% include "_auth_brand.html" %}
     <h1>Reset your password</h1>
-    {% if first_run %}
-    {% include "_first_run_no_account.html" %}
-    <p class="text-sm text-muted" style="margin-top:18px;text-align:center">There is nothing to reset yet.</p>
-    {% elif sent %}
+    {% if sent %}
     {% if send_failed %}
     <p class="subtitle">We couldn't send the reset email just now. Please try again in a moment.
       If it keeps failing, check the email (SMTP) settings on your install.</p>

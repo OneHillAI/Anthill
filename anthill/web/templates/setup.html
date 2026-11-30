@@ -53,6 +53,13 @@
     </p>
     {% endif %}
     {% if not signup_closed %}
+    {# Sent here by /login or /forgot on a first run (?reason=no_account): nothing to sign into yet. Text only. #}
+    {% if no_account_notice %}
+    <div id="no-account-notice" class="alert alert-ok" style="margin-top:16px">
+      There is no account on this Mac yet. Create one on this page{% if bring_in_available and earlier_copies and not bring_in_state %}
+      or <a href="#earlier-copy">bring in your earlier Anthill account</a>{% endif %}.
+    </div>
+    {% endif %}
     {% if bring_in_available and bring_in_state %}{{ bring_in_section() }}{% endif %}
     {% if bring_in_available and earlier_copies and not bring_in_state %}
     <div id="earlier-copy" class="alert alert-ok" style="margin-top:16px">
@@ -140,8 +147,8 @@
       Already have an account on this Mac? <a href="#earlier-copy" style="color:var(--muted)">Bring it in</a>
     </p>
     {% endif %}
-    {# Always offered (the maintainer's rule). On a first run /login says there is no account yet and points back
-       here or to the earlier copy, so it no longer loops. #}
+    {# Always offered (the maintainer's rule). On a first run /login and /forgot come back here with the
+       "no account yet" notice above, so they no longer seem to do nothing. #}
     <p class="text-sm text-muted" style="margin-top:14px;text-align:center">
       Already have an account? <a href="/login" style="color:var(--muted)">Sign in</a>
       &middot; <a href="/forgot" style="color:var(--muted)">Forgot your password?</a>

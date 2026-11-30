@@ -38,7 +38,8 @@ from tests.test_first_run_bring_in import (  # noqa: F401
 )
 
 FOUND = "We found an earlier Anthill on this Mac"
-NO_ACCOUNT = "There is no account on this Mac yet."  # what /login and /forgot say on a first run
+NO_ACCOUNT = "There is no account on this Mac yet."  # the notice the Welcome page shows when sent from /login
+FLAG = "/setup?reason=no_account"
 
 
 @pytest.fixture
@@ -148,9 +149,7 @@ def test_a_folder_that_is_not_an_earlier_copy_with_an_account_is_ignored(beta, t
     assert bring_in.find_earlier_copies() == []
     page = _client().get("/setup").text
     assert FOUND not in page and _offered(page) == [] and "#earlier-copy" not in page
-    assert (
-        "#earlier-copy" not in _client().get("/login").text
-    )  # and /login offers no bring-in either
+    assert "earlier Anthill account" not in _client().get(FLAG).text  # nor does the notice
 
 
 def test_a_database_that_is_a_link_is_ignored(beta, tmp_path):
@@ -251,44 +250,66 @@ def test_with_no_earlier_copy_the_first_run_page_still_offers_sign_in_and_reset(
     assert "Bring in your account" in page  # the manual folder section is still offered
 
 
-def test_sign_in_on_a_first_run_leads_to_a_page_that_does_not_loop(beta, tmp_path):
+def test_sign_in_and_reset_on_a_first_run_go_to_the_welcome_page_with_the_flag(beta):
+    # They used to loop silently; the fixed flag lets the Welcome page say why they landed there.
     c = _client()
-    r = c.get("/login", follow_redirects=False)
-    assert r.status_code == 200 and NO_ACCOUNT in r.text and 'type="password"' not in r.text
-    assert 'href="/setup"' in r.text and "Create your account" in r.text
-    assert "earlier Anthill account" not in r.text  # nothing found, so nothing offered
-    _release_folder(tmp_path)
-    found = c.get("/login").text
+    for path in ("/login", "/forgot"):
+        r = c.get(path, follow_redirects=False)
+        assert r.status_code == 302 and r.headers["location"] == FLAG, path
+
+
+def test_the_flag_shows_a_plain_notice_and_offers_the_earlier_copy_only_when_found(beta, tmp_path):
+    c = _client()
+    page = c.get(FLAG).text
     assert (
-        'href="/setup#earlier-copy"' in found and "Bring in your earlier Anthill account" in found
+        NO_ACCOUNT in page
+        and "Create one on this page" in page
+        and 'id="no-account-notice"' in page
     )
-    assert found.index("Create your account") < found.index(
-        "Bring in your earlier"
-    )  # in that order
-    assert EMAIL not in found and 'type="password"' not in found
-    # the anchor it points at exists on the Welcome page
-    assert 'id="earlier-copy"' in c.get("/setup").text
+    assert "bring in your earlier Anthill account" not in page  # nothing found, nothing offered
+    assert page.index("no-account-notice") < page.index('<form method="post" action="/setup">')
+    _release_folder(tmp_path)
+    found = c.get(FLAG).text
+    assert 'or <a href="#earlier-copy">bring in your earlier Anthill account</a>' in found
+    assert found.index("no-account-notice") < found.index(
+        'id="earlier-copy"'
+    )  # above the box it points at
+    assert (
+        EMAIL not in found and "<form" not in found.split("no-account-notice")[1].split("</div>")[0]
+    )
 
 
-def test_the_first_run_sign_in_offers_no_bring_in_where_the_welcome_page_does_not(
-    beta, tmp_path, monkeypatch
-):
+def test_without_the_flag_there_is_no_notice(beta, tmp_path):
+    _release_folder(tmp_path)
+    page = _client().get("/setup").text
+    assert NO_ACCOUNT not in page and "no-account-notice" not in page
+
+
+@pytest.mark.parametrize("value", ["other", "NO_ACCOUNT", "no_account ", "", "no_account&x=1"])
+def test_any_other_reason_shows_nothing(beta, value):
+    r = _client().get("/setup", params={"reason": value})
+    assert r.status_code == 200 and "no-account-notice" not in r.text and NO_ACCOUNT not in r.text
+
+
+def test_a_hostile_reason_is_never_echoed(beta):
+    hostile = 'zz-marker"><script>alert(1)</script>'
+    r = _client().get("/setup", params={"reason": hostile, "error": hostile})
+    assert r.status_code == 200 and "zz-marker" not in r.text and "<script>alert(1)" not in r.text
+
+
+def test_the_flag_is_ignored_on_an_install_with_an_organisation(beta, tmp_path):
+    assert _bring(_client(), _release_folder(tmp_path)).status_code == 302
+    page = _client().get(FLAG).text
+    assert "no-account-notice" not in page and NO_ACCOUNT not in page
+
+
+def test_the_notice_offers_no_bring_in_where_the_welcome_page_does_not(beta, tmp_path, monkeypatch):
     folder = _release_folder(tmp_path)
-    remote = _client(host="anthill.example.com", client=("203.0.113.5", 50000)).get("/login").text
+    remote = _client(host="anthill.example.com", client=("203.0.113.5", 50000)).get(FLAG).text
     assert NO_ACCOUNT in remote and "earlier-copy" not in remote and str(folder) not in remote
     monkeypatch.setenv("ANTHILL_LOCAL_ONLY", "0")
-    shared = _client().get("/login").text
+    shared = _client().get(FLAG).text
     assert "earlier-copy" not in shared and str(folder) not in shared
-
-
-def test_forgot_on_a_first_run_says_so_instead_of_offering_a_form_that_cannot_work(beta, tmp_path):
-    c = _client()
-    r = c.get("/forgot", follow_redirects=False)
-    assert r.status_code == 200 and NO_ACCOUNT in r.text and "nothing to reset" in r.text
-    assert 'action="/forgot"' not in r.text and 'type="email"' not in r.text
-    assert 'href="/setup"' in r.text and "earlier-copy" not in r.text
-    _release_folder(tmp_path)
-    assert 'href="/setup#earlier-copy"' in c.get("/forgot").text
 
 
 def test_a_reset_request_on_a_first_run_answers_every_email_the_same(beta):
@@ -300,23 +321,17 @@ def test_a_reset_request_on_a_first_run_answers_every_email_the_same(beta):
     assert len(pages) == 1  # no account exists, and nothing in the page depends on the email
 
 
-def test_login_with_an_organisation_is_the_normal_sign_in(beta, tmp_path):
+def test_login_and_forgot_with_an_organisation_are_unchanged(beta, tmp_path):
     assert _bring(_client(), _release_folder(tmp_path)).status_code == 302
     c = _client()
     r = c.get("/login", follow_redirects=False)
     assert r.status_code == 200 and 'action="/login"' in r.text and 'type="password"' in r.text
-    assert NO_ACCOUNT not in r.text
     forgot = c.get("/forgot", follow_redirects=False)
-    assert (
-        forgot.status_code == 200
-        and 'action="/forgot"' in forgot.text
-        and NO_ACCOUNT not in forgot.text
-    )
+    assert forgot.status_code == 200 and 'action="/forgot"' in forgot.text
     signed_in = _login(c)
     assert signed_in.status_code == 302 and signed_in.headers["location"] == "/"
-    assert (
-        c.get("/login", follow_redirects=False).status_code == 302
-    )  # a signed-in visitor is sent home
+    # a signed-in visitor is sent home
+    assert c.get("/login", follow_redirects=False).status_code == 302
 
 
 def test_no_box_for_a_remote_visitor_or_a_server_that_is_not_local(beta, tmp_path, monkeypatch):

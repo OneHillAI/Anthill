@@ -12,9 +12,6 @@
     <h1>Sign in</h1>
     <p class="subtitle">Your own private AI.</p>
 
-    {% if first_run %}
-    {% include "_first_run_no_account.html" %}
-    {% else %}
     {% if error %}
     <div class="alert alert-err">{{ error }}</div>
     {% endif %}
@@ -59,7 +56,6 @@
     <p class="text-sm text-muted" style="margin-top:6px;text-align:center">
       New here? <a href="/setup" style="color:var(--muted)">Create an account</a>
     </p>
-    {% endif %}
     {% endif %}
   </div>
 </div>

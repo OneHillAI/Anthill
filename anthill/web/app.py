@@ -2562,6 +2562,9 @@ def setup_get(request: Request, user=Depends(_current_user)):
             "is_first_run": is_first_run,
             "signup_closed": not signup_is_open(db, request),
             "needs_setup_token": first_account_needs_token(db),
+            # Only the one fixed token, and only on a first run; any other value is ignored, never echoed.
+            "no_account_notice": is_first_run
+            and request.query_params.get("reason") == "no_account",
             **bring_in.page_context(request, is_first_run),
             **ctx,
         },
@@ -4240,12 +4243,13 @@ def login_get(request: Request, user=Depends(_current_user)):
         "microsoft_not_configured": "Microsoft sign-in isn't configured on this instance.",
         "no_email": "The provider didn't return an email address for that account.",
     }
-    # First run (no account yet): there is nothing to sign into. Redirecting to /setup made "Sign in" on the
-    # Welcome page a loop, so say so plainly and offer the two ways forward (docs/specs/first-run-sign-in-link.md).
+    # First run (no account yet): the front door is account creation, not a sign-in form with
+    # nothing to sign into. Send them to /setup - a single welcome that offers a solo account
+    # ("just me, on this Mac") or an organization - instead of a second "set up your organization"
+    # screen that duplicates it and misframes solo use as org-required. The fixed ``reason`` flag lets that page say
+    # why they landed there, so "Sign in" on the Welcome page is not a click that seems to do nothing.
     if _db().query(Organization).count() == 0:
-        return templates.TemplateResponse(
-            request, "login.html", {"request": request, **bring_in.first_run_context(request)}
-        )
+        return RedirectResponse("/setup?reason=no_account", status_code=302)
     ctx = _sso_ctx()
     resp = templates.TemplateResponse(
         request,
@@ -4472,12 +4476,8 @@ def _reset_invalid(request: Request):
 @app.get("/forgot", response_class=HTMLResponse)
 def forgot_get(request: Request):
     db = _db()
-    if (
-        db.query(Organization).count() == 0
-    ):  # first run: nothing to reset yet, and no form that cannot work
-        return templates.TemplateResponse(
-            request, "forgot.html", {"request": request, **bring_in.first_run_context(request)}
-        )
+    if db.query(Organization).count() == 0:  # first run: nothing to reset yet
+        return RedirectResponse("/setup?reason=no_account", status_code=302)
     return templates.TemplateResponse(request, "forgot.html", {"request": request, "sent": False})
 
 

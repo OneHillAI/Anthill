@@ -1,7 +1,7 @@
 """The auth front door.
 
 A freshly-downloaded app must not dead-end, and it must not show two welcomes. On first run
-(no account yet) /login sends the user straight to /setup - a single welcome that offers a solo
+(no account yet) /login sends the user straight to /setup (with a notice) - a single welcome that offers a solo
 account or an organization - rather than a redundant "set up your organization" screen. Once an
 account exists, /login is the normal sign-in.
 """
@@ -26,24 +26,21 @@ def _client(tmp_path, monkeypatch):
     return TestClient(app_mod.app)
 
 
-def test_login_on_a_fresh_install_says_there_is_no_account_instead_of_redirecting(
-    tmp_path, monkeypatch
-):
-    # Was: /login redirected to /setup, so "Sign in" on the Welcome page looped. The maintainer's rule is that
-    # the get-started card always offers a login, so /login now answers: no account yet, and the way forward
-    # (docs/specs/first-run-sign-in-link.md). There is still one welcome: no second "set up" screen.
+def test_login_redirects_to_setup_on_fresh_install(tmp_path, monkeypatch):
+    # No account yet: /login must not render a second "set up your organization" welcome -
+    # it sends the user to the single /setup front door. The fixed reason flag tells that page why
+    # (docs/specs/first-run-sign-in-link.md), so "Sign in" there is not a click that seems to do nothing.
     client = _client(tmp_path, monkeypatch)
     r = client.get("/login", follow_redirects=False)
-    assert r.status_code == 200
-    assert "There is no account on this Mac yet." in r.text
-    assert 'href="/setup"' in r.text and "Create your account" in r.text
-    assert 'type="password"' not in r.text and 'action="/login"' not in r.text
+    assert r.status_code == 302
+    assert r.headers["location"] == "/setup?reason=no_account"
+    assert "There is no account on this Mac yet." in client.get(r.headers["location"]).text
 
 
 def test_setup_is_the_single_first_run_welcome_personal_no_org(tmp_path, monkeypatch):
     # The one first-run screen creates a PERSONAL account with no organization setup required
     # (docs/specs/signup-no-org.md). It always offers "Sign in" and "Forgot your password?", so nobody is
-    # stuck on "Get started"; on a first run those lead to a page that says there is no account yet, not a loop.
+    # stuck on "Get started"; on a first run they come back here with a notice that there is no account yet.
     client = _client(tmp_path, monkeypatch)
     r = client.get("/setup")
     assert r.status_code == 200

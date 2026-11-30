@@ -173,17 +173,6 @@ def page_context(request: Request, is_first_run: bool) -> dict:
     }
 
 
-def first_run_context(request: Request) -> dict:
-    """What the sign-in and reset pages need on an install with no account yet: the plain "no account" line and,
-    where the Welcome page would offer it, the earlier copy to bring in. Nothing about any account."""
-    ctx = page_context(request, True)
-    return {
-        "first_run": True,
-        "bring_in_available": ctx["bring_in_available"],
-        "earlier_copies": ctx["earlier_copies"],
-    }
-
-
 def login_notice(request: Request) -> str:
     return LOGIN_NOTICES.get(request.query_params.get("brought_in", ""), "")
 
