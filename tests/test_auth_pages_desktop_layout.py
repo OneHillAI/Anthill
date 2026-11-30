@@ -2,7 +2,7 @@
 
 Model-free and pixel-free: it checks the markup that the two-column layout hangs on, that nothing the page
 offered has gone, and that the stylesheet keeps the single narrow column as the default with the desktop rules
-behind a 900px breakpoint. How it looks is checked by eye (screenshots in the pull request notes).
+behind an 860px breakpoint. How it looks is checked by eye (screenshots in the pull request notes).
 """
 
 from __future__ import annotations
@@ -24,8 +24,8 @@ CSS = Path("anthill/web/static/style.css").read_text()
 
 
 def _desktop_rules() -> str:
-    """The body of the one ``@media (min-width: 900px)`` block that carries the auth-page rules."""
-    start = CSS.index("@media (min-width: 900px) {\n  .auth-wrap")
+    """The body of the one ``@media (min-width: 860px)`` block that carries the auth-page rules."""
+    start = CSS.index("@media (min-width: 860px) {\n  .auth-wrap")
     end = CSS.index("\n}\n", start)
     return CSS[start:end]
 
@@ -82,11 +82,11 @@ def test_the_invitation_only_page_keeps_its_message_in_the_form_column():
 def test_the_stylesheet_keeps_one_narrow_column_by_default():
     # the base rules are the phone layout, exactly as before the desktop rules existed
     assert re.search(r"\.auth-box \{[^}]*padding: 40px;[^}]*max-width: 480px", CSS)
-    assert ".auth-split {" not in CSS.split("@media (min-width: 900px) {\n  .auth-wrap")[0]
+    assert ".auth-split {" not in CSS.split("@media (min-width: 860px) {\n  .auth-wrap")[0]
     assert not re.search(r"\n\.auth-(aside|main)\b", CSS)  # no column rule outside the breakpoint
 
 
-def test_the_desktop_rules_sit_behind_the_900px_breakpoint():
+def test_the_desktop_rules_sit_behind_the_860px_breakpoint():
     rules = _desktop_rules()
     assert (
         ".auth-box { max-width: 540px;" in rules
@@ -101,3 +101,13 @@ def test_every_other_page_in_the_family_still_uses_the_plain_card():
     for name in ("login", "forgot", "reset", "invite", "verify_sent", "message"):
         html = Path(f"anthill/web/templates/{name}.html").read_text()
         assert '<div class="auth-box">' in html and "auth-split" not in html, name
+
+
+def test_the_backdrop_follows_the_theme_tokens_not_fixed_colours():
+    # light and dark (system or forced) both come from --accent and --bg, which the dark blocks redefine
+    base = re.search(r"\n\.auth-wrap \{[^}]*\}", CSS).group(0)
+    assert "#" not in base and "background: var(--bg)" in base
+    wash = CSS[CSS.index("@supports (background: color-mix") :].split("\n}\n")[0]
+    assert "var(--accent)" in wash and "var(--bg)" in wash and "#" not in wash
+    assert "#EEF2EF" not in CSS and "#E3EAE6" not in CSS
+    assert CSS.count("--bg:#141619") == 2  # the system-dark and the forced-dark token blocks
