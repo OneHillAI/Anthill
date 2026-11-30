@@ -10,18 +10,27 @@ logged-out user to sign-in, or a user with a valid session straight to the dashb
 When run as the Tauri desktop shell's sidecar (``ANTHILL_NO_BROWSER=1``) it instead serves on a
 free port, prints ``PORT=<n>`` to stdout for the shell to read, and does not open a browser - the
 native Tauri window is the UI. ``ANTHILL_PORT`` forces a specific port in either mode.
+
+``PORT=<n>`` is printed only once the server has really started (the app's start-up has run and the
+port is bound), never before. If start-up fails the process prints one plain cause line to stderr
+(``anthill-server: start-up failed: <Type>: <message>``), prints no ``PORT=`` and exits with status 1,
+so the shell can show the cause at once instead of waiting on a server that is already dead.
+A start-up that never finishes is given up after 300 s (``ANTHILL_STARTUP_TIMEOUT_SECS`` overrides it).
 """
 
 from __future__ import annotations
 
 import base64
+import logging
 import os
 import secrets
 import sys
 import threading
 import time
 import webbrowser
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from platformdirs import user_data_dir
 
@@ -35,6 +44,7 @@ from anthill import keystore, profiles
 from anthill.platform_layer import pid_alive
 
 HOST = "127.0.0.1"
+logger = logging.getLogger(__name__)
 PORT = 8000  # default for the standalone dmg launcher; sidecar/ANTHILL_PORT override it (_resolve_port)
 
 
@@ -228,7 +238,8 @@ def _ensure_engine_async() -> None:
     (the Tauri app ships without it to keep the dmg + auto-updates small), download it once into the
     data dir, then start ``ollama serve``. Does NOT pull a model before first-run choice (/setup/model),
     but if a model was already chosen and its download was interrupted by an app restart, resumes it.
-    Never blocks startup; silent on failure."""
+    Never blocks startup. A failure is logged with its traceback and one plain line goes to stderr, so a
+    failed set-up is visible; the thread then just ends."""
 
     def _run() -> None:
         try:
@@ -265,8 +276,14 @@ def _ensure_engine_async() -> None:
                     web_app._start_model_pull(org_id, model_tag, activate_when_done=False)
             finally:
                 db.close()
-        except Exception:
-            pass
+        except Exception as exc:
+            # Never fatal (the chat shows the "install Ollama" message), but never silent either.
+            logger.exception("engine set-up failed")
+            print(
+                f"anthill-server: engine set-up failed: {type(exc).__name__}: {exc}",
+                file=sys.stderr,
+                flush=True,
+            )
 
     threading.Thread(target=_run, daemon=True).start()
 
@@ -460,6 +477,104 @@ def _selfcheck_cache() -> int:
     return 0
 
 
+class _FirstError(logging.Handler):
+    """Remember the first error uvicorn logs, as one line: the cause of a failed start-up (a lifespan
+    crash, an app that cannot be imported, a port that cannot be bound). The first record is the cause;
+    later ones ("Application startup failed. Exiting.") only repeat that it failed."""
+
+    def __init__(self) -> None:
+        super().__init__(level=logging.ERROR)
+        self.cause = ""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if self.cause:
+            return
+        if record.exc_info and record.exc_info[1] is not None:
+            text = f"{type(record.exc_info[1]).__name__}: {record.exc_info[1]}"
+        else:
+            text = record.getMessage()  # a lifespan failure arrives here as its whole traceback
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        self.cause = lines[-1][:300] if lines else ""
+
+
+STARTUP_TIMEOUT_SECS = 300  # default bound on start-up; ANTHILL_STARTUP_TIMEOUT_SECS overrides it
+
+
+def _startup_timeout_secs() -> int:
+    """How long start-up may take before the process gives up. A whole number of seconds from
+    ``ANTHILL_STARTUP_TIMEOUT_SECS``; anything else (empty, text, zero, negative) is ignored."""
+    raw = os.environ.get("ANTHILL_STARTUP_TIMEOUT_SECS", "").strip()
+    return int(raw) if raw.isdigit() and int(raw) > 0 else STARTUP_TIMEOUT_SECS
+
+
+def _watch_startup(
+    started: threading.Event, timeout: float, on_timeout: Callable[[], None]
+) -> threading.Thread:
+    """Start a daemon thread that calls ``on_timeout`` if ``started`` is not set within ``timeout`` seconds.
+    Setting the event (a normal start, or a start-up that already failed) ends the thread without a trace."""
+
+    def _watch() -> None:
+        if started.wait(timeout):
+            return
+        print(
+            f"anthill-server: start-up did not finish within {timeout:g} s",
+            file=sys.stderr,
+            flush=True,
+        )
+        on_timeout()
+
+    thread = threading.Thread(target=_watch, daemon=True, name="anthill-startup-watchdog")
+    thread.start()
+    return thread
+
+
+def _serve(app: Any, port: int, on_started: Callable[[], None]) -> None:
+    """Serve ``app`` on ``HOST:port`` and call ``on_started`` once it really serves (the app's start-up has
+    run and the port is bound), then keep serving until stopped.
+
+    If the server never gets that far, print ``anthill-server: start-up failed: <cause>`` to stderr, do not
+    call ``on_started`` and exit with status 1. A failure after it started is not touched: it propagates.
+    A start-up that hangs is cut off after ``_startup_timeout_secs()`` (the process cannot be left waiting
+    for ever): the same kind of line is printed and the process exits with status 1."""
+    import uvicorn
+
+    up = threading.Event()  # set once the server serves, or once start-up has ended some other way
+
+    class _AnnouncingServer(uvicorn.Server):
+        async def startup(self, sockets: Any = None) -> None:
+            await super().startup(sockets=sockets)
+            if self.started:
+                up.set()
+                on_started()
+
+    server = _AnnouncingServer(uvicorn.Config(app, host=HOST, port=port, log_level="warning"))
+    # Added after the Config, which resets uvicorn's loggers when it is made.
+    capture = _FirstError()
+    logging.getLogger("uvicorn.error").addHandler(capture)
+    failure = ""
+    # os._exit: a hung start-up may hold the main thread, so only a hard exit is certain to end the process.
+    _watch_startup(up, _startup_timeout_secs(), lambda: os._exit(1))
+    try:
+        server.run()
+    except SystemExit:  # uvicorn exits by itself when it cannot load the app or bind the port
+        if server.started:
+            raise
+        failure = capture.cause or "the server stopped before it started"
+    except Exception as exc:
+        if server.started:
+            raise
+        failure = f"{type(exc).__name__}: {exc}"
+    else:
+        if not server.started:  # older uvicorn: a failed lifespan ends run() without raising
+            failure = capture.cause or "the server stopped before it started"
+    finally:
+        up.set()  # whatever happened, the watchdog has nothing left to watch
+        logging.getLogger("uvicorn.error").removeHandler(capture)
+    if failure:
+        print(f"anthill-server: start-up failed: {failure}", file=sys.stderr, flush=True)
+        raise SystemExit(1)
+
+
 def main() -> None:
     if "--pdf-worker" in sys.argv:
         from anthill.multimodal.pdf_worker import main as pdf_worker_main
@@ -472,24 +587,27 @@ def main() -> None:
         raise SystemExit(_selfcheck_cache())
     port = _resolve_port()
     url = f"http://{HOST}:{port}"
-    # The Tauri desktop shell (and any supervisor) reads this line from our stdout to learn the
-    # actual port, then points its webview at it. Harmless noise for the standalone dmg launcher.
-    print(f"PORT={port}", flush=True)
     configure_env()
     ensure_key_or_exit()  # a missing or untrusted key stops here with a plain message, never a new key
     _ensure_engine_async()
-    if not _env_truthy("ANTHILL_NO_BROWSER"):
-        # Standalone (dmg) launcher opens the system browser; in sidecar mode the Tauri window is
-        # the UI, so skip it.
-        _open_when_up(url)
-    else:
+    sidecar = _env_truthy("ANTHILL_NO_BROWSER")
+    if sidecar:
         # Sidecar mode: tie our lifetime to the Tauri shell so we never outlive it as an orphan.
         _exit_when_orphaned()
-    import uvicorn
-
     os.environ["ANTHILL_HOST"] = HOST  # where it listens, read by anthill/web/install_scope.py
     os.environ["ANTHILL_LOCAL_ONLY"] = "1"  # the desktop app is someone's own machine
-    uvicorn.run("anthill.web.app:app", host=HOST, port=port, log_level="warning")
+
+    def started() -> None:
+        # The Tauri desktop shell (and any supervisor) reads this line from our stdout to learn the
+        # actual port, then points its webview at it. It is printed only now, once the server really
+        # serves, so a start-up crash can never leave the shell waiting on a port that is already dead.
+        # Harmless noise for the standalone dmg launcher, which opens the system browser instead (in
+        # sidecar mode the Tauri window is the UI, so no browser).
+        print(f"PORT={port}", flush=True)
+        if not sidecar:
+            _open_when_up(url)
+
+    _serve("anthill.web.app:app", port, started)
 
 
 if __name__ == "__main__":
