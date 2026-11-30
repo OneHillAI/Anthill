@@ -136,10 +136,13 @@ def _legacy_by_family(mem_gb, catalog):
     return picks
 
 
-# Catalogue need-by-rule (#336): the 13 local rows with a library file of 10 GB or less carry a need; nothing else does.
+# Catalogue need-by-rule (#336): the local rows with a library file of 10 GB or less carry a need; nothing else does.
+# The last four are the regional rows added in #390 (pulled and tested on 0.40.16).
 NEED_ROWS = {
     "qwen3.5:0.8b", "qwen3.5:2b", "qwen3.5:4b", "qwen3.5:9b", "gemma4:e2b", "gemma4:e4b", "gemma4:12b",
     "gemma3:1b", "gemma3:4b", "granite4.2:3b", "granite4.2:8b", "nemotron-3-nano:4b", "phi4:14b",
+    "ministral-3:8b-instruct-2512-q4_K_M", "SpeakLeash/bielik-11b-v3.1-instruct:Q4_K_M",
+    "sailor2:8b-chat-q4_K_M", "aisingapore/Gemma-SEA-LION-v4.5-E2B-IT:q4_k_m",
 }  # fmt: skip
 # the only per-family picks that change against the flat formula, by memory tier
 CHANGED_FAMILY_PICKS = {8: {"Nemotron"}, 16: {"Gemma"}}

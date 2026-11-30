@@ -3356,6 +3356,9 @@ def _model_picker_view(cfg):
             m, mem_gb, kind=kind, context_k=8.0, concurrency=1, system_ram_gb=system_ram_gb
         )
 
+    # A tight model is never labelled recommended while another model here runs comfortably (#416); a
+    # machine where nothing is comfortable still gets its best tight pick as the default.
+    comfortable_anywhere = any(_tier(m) == "recommended" for m in LOCAL_CATALOG)
     families = []
     family_pick = {}  # family -> the Model to preselect: the largest that runs WELL (comfortable),
     for (
@@ -3380,7 +3383,11 @@ def _model_picker_view(cfg):
                 == "tight",  # runs, but leaves little headroom (issue #416)
                 "offload": tiers[m.ollama_tag]
                 == "offload",  # overflows VRAM, but a modest MoE CPU-RAM spill still runs (slower)
-                "recommended": bool(pick and m.ollama_tag == pick.ollama_tag),
+                "recommended": bool(
+                    pick
+                    and m.ollama_tag == pick.ollama_tag
+                    and (tiers[m.ollama_tag] == "recommended" or not comfortable_anywhere)
+                ),
                 "installed": bool(row_installed_tag(m, installed)),
                 # the tag actually on disk (an older plain tag this row replaces, or its own): what Uninstall removes
                 "installed_tag": row_installed_tag(m, installed),

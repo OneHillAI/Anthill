@@ -13,8 +13,11 @@ def test_bundled_catalog_loads_and_carries_intelligence():
     fams = {m.family for m in cat}
     assert {"GLM", "DeepSeek", "Qwen", "MiniMax", "Kimi", "gpt-oss"} <= fams
     # every model is servable (a pullable Ollama tag) and scored, with total >= active params (MoE)
+    # The four regional rows added from the Ollama library carry no score yet (decision 23: unscored rows rank last).
+    unscored = {"Ministral 3 8B", "Bielik 11B v3.1", "Sailor2 8B", "Gemma-SEA-LION v4.5 E2B"}
     for m in cat:
-        assert m.ollama_tag and m.intelligence > 0
+        assert m.ollama_tag
+        assert (m.intelligence == 0) if m.name in unscored else (m.intelligence > 0), m.name
         assert m.active_b <= m.params_b
 
 

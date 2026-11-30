@@ -148,7 +148,7 @@ def test_offline_pipeline_over_real_seed_is_loader_valid():
     assert doc["schema"] == 1
     assert len(doc["models"]) >= 10
     assert gen.validate_rows(doc["models"]) == []
-    scores = [m["intelligence"] for m in doc["models"]]
+    scores = [m.get("intelligence", 0) for m in doc["models"]]
     assert scores == sorted(scores, reverse=True)
 
 

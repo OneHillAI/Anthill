@@ -102,6 +102,11 @@ def test_a_country_that_merely_contains_us_is_not_north_america():
 
 def test_every_shipped_row_gets_a_real_region():
     # The picker hides nothing, so an unplaced origin would still show; but the shipped catalogue's labs are
-    # all in the table, and a new row that is not should be noticed here rather than by a user.
+    # all in the table, and a new row that is not should be noticed here rather than by a user. These two labs
+    # state no country on their own pages (#390), so their origin text carries none and they appear under Other.
+    no_country_stated = {"SpeakLeash", "Sea AI Lab"}
     for m in load_catalog():
-        assert region_for_origin(m.origin) != "other", m.origin
+        if m.origin in no_country_stated:
+            assert region_for_origin(m.origin) == "other", m.origin
+        else:
+            assert region_for_origin(m.origin) != "other", m.origin
