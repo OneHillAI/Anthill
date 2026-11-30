@@ -53,6 +53,13 @@
     </p>
     {% endif %}
     {% if not signup_closed %}
+    {# Sent here by /login or /forgot on a first run (?reason=no_account): nothing to sign into yet. Text only. #}
+    {% if no_account_notice %}
+    <div id="no-account-notice" class="alert alert-ok" style="margin-top:16px">
+      There is no account on this Mac yet. Create one on this page{% if bring_in_available and earlier_copies and not bring_in_state %}
+      or <a href="#earlier-copy">bring in your earlier Anthill account</a>{% endif %}.
+    </div>
+    {% endif %}
     {% if bring_in_available and bring_in_state %}{{ bring_in_section() }}{% endif %}
     {% if bring_in_available and earlier_copies and not bring_in_state %}
     <div id="earlier-copy" class="alert alert-ok" style="margin-top:16px">
@@ -135,22 +142,17 @@
       Setting up for a team? Create your personal account first - you can set up an
       <b>organisation</b> later in Settings, under Organisation.
     </p>
-    {# /login sends an install with no organisation straight back here, so on a first run a "Sign in" link
-       goes nowhere. Point at the earlier copy that holds the account, or say plainly there is none. #}
-    {% if is_first_run %}
+    {% if is_first_run and bring_in_available and earlier_copies %}
     <p class="text-sm text-muted" style="margin-top:14px;text-align:center">
-      {% if bring_in_available and earlier_copies %}
       Already have an account on this Mac? <a href="#earlier-copy" style="color:var(--muted)">Bring it in</a>
-      {% else %}
-      No account was found on this Mac yet.
-      {% endif %}
     </p>
-    {% else %}
+    {% endif %}
+    {# Always offered (the maintainer's rule). On a first run /login and /forgot come back here with the
+       "no account yet" notice above, so they no longer seem to do nothing. #}
     <p class="text-sm text-muted" style="margin-top:14px;text-align:center">
       Already have an account? <a href="/login" style="color:var(--muted)">Sign in</a>
       &middot; <a href="/forgot" style="color:var(--muted)">Forgot your password?</a>
     </p>
-    {% endif %}
 
     {% endif %}
     </div>

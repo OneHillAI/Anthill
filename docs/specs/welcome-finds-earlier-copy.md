@@ -29,10 +29,10 @@ Welcome screen while the account is in the other folder.
    existing `POST /setup/bring-in` form with that folder filled in. There is no new route and the folder is never
    taken from a new place: the route's own guards (same origin, local request, empty install, `_locate`, `_guard`,
    `_inside`) apply as before, and the key-confirmation step is unchanged. The manual folder field stays below.
-4. The line under the form on a first run reads "Already have an account on this Mac? Bring it in" (linking to the
-   box) when a copy is found, and "No account was found on this Mac yet." otherwise, with no link to `/login` and no
-   "Forgot your password?" link. An install that has an organisation keeps "Already have an account? Sign in" and
-   "Forgot your password?", including the invitation-only page. `/login` is unchanged.
+4. (Changed by `docs/specs/first-run-sign-in-link.md`: the first-run page keeps "Sign in" and "Forgot your password?",
+   and `/login` still redirects on a first run, now with a notice flag.) When a copy is found, an extra line "Already have an account on
+   this Mac? Bring it in" links to the box. An install that has an organisation keeps "Already have an account? Sign
+   in" and "Forgot your password?", including the invitation-only page.
 5. After a failed or paused bring-in (a reason, or the "no saved keys" question) the reason and the folder form come
    first on the page and the box is hidden, so there is one clear next step.
 6. A copy that keeps its key in a plain `secrets.env` (the release app) comes into an install that keeps its key in
@@ -44,7 +44,7 @@ Welcome screen while the account is in the other folder.
 - Tests in `tests/test_welcome_earlier_copy.py` (model-free, temporary folders, the in-memory Keychain) cover: the beta
   finds the release folder and the reverse; the current home, empty, unreadable, non-Anthill, no-user and linked
   databases and other folder names are ignored; finding changes nothing; the page shows the box and the prefilled
-  button, and no dead Sign in link; installs with an organisation keep Sign in and `/login`; the offered folders are
+  button, and Sign in and Forgot your password links; installs with an organisation keep Sign in and `/login`; the offered folders are
   only known-named siblings; a tampered folder still meets every guard; release folder into a key-store beta works and
   rolls back.
 - Whole suite, `ruff`, `mypy` and the diff-scoped complexity gate pass.

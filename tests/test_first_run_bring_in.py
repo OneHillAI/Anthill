@@ -155,7 +155,7 @@ def test_first_run_page_offers_bringing_in_and_names_the_data_folder(home):
 
 def test_login_on_an_empty_install_still_goes_to_setup(home):
     r = _client().get("/login", follow_redirects=False)
-    assert r.status_code == 302 and r.headers["location"] == "/setup"
+    assert r.status_code == 302 and r.headers["location"] == "/setup?reason=no_account"
 
 
 def test_no_bring_in_section_for_a_shared_server_or_a_remote_visitor(home, monkeypatch):
