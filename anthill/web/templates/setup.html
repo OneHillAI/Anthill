@@ -37,27 +37,22 @@
       <p class="text-sm text-muted" style="margin-top:12px">This app keeps its data in <code>{{ bring_in_home }}</code>.</p>
     </div>
 {% endmacro %}
+{# Two columns on a desktop window (the story and the steps on the left, the account form on the right); one
+   column below 900px, in the same order as ever. docs/specs/auth-pages-desktop-layout.md #}
 <div class="auth-wrap">
-  <div class="auth-box">
+  <div class="auth-box auth-box-split">
+   <div class="auth-split">
+    <div class="auth-aside">
     {% include "_auth_brand.html" %}
     <h1>Welcome</h1>
     <p class="subtitle">A few quick steps and your private AI is ready - nothing else to install.</p>
     {% include "_setup_steps.html" %}
     {% if bring_in_available %}
-    <p class="text-sm text-muted" style="text-align:center;margin-top:-8px">
+    <p class="text-sm text-muted auth-bring-link">
       Already used Anthill on this Mac? <a href="#bring-in">Bring in your account</a>
     </p>
     {% endif %}
-    {% if error %}<div class="alert alert-err">{{ error }}</div>{% endif %}
-
-    {% if signup_closed %}
-    <div class="alert alert-err">Sign-up is by invitation on this server. Ask an administrator to invite you.</div>
-    <p class="text-sm text-muted" style="margin-top:14px;text-align:center">
-      Already have an account? <a href="/login" style="color:var(--muted)">Sign in</a>
-      &middot; <a href="/forgot" style="color:var(--muted)">Forgot your password?</a>
-    </p>
-    {% else %}
-
+    {% if not signup_closed %}
     {% if bring_in_available and bring_in_state %}{{ bring_in_section() }}{% endif %}
     {% if bring_in_available and earlier_copies and not bring_in_state %}
     <div id="earlier-copy" class="alert alert-ok" style="margin-top:16px">
@@ -72,6 +67,19 @@
       {% endfor %}
     </div>
     {% endif %}
+    {% endif %}
+    </div>
+
+    <div class="auth-main">
+    {% if error %}<div class="alert alert-err">{{ error }}</div>{% endif %}
+
+    {% if signup_closed %}
+    <div class="alert alert-err">Sign-up is by invitation on this server. Ask an administrator to invite you.</div>
+    <p class="text-sm text-muted" style="margin-top:14px;text-align:center">
+      Already have an account? <a href="/login" style="color:var(--muted)">Sign in</a>
+      &middot; <a href="/forgot" style="color:var(--muted)">Forgot your password?</a>
+    </p>
+    {% else %}
 
     {# OAuth sign-up only ever creates the FIRST account on an install (oauth_login_outcome rejects
        any other unknown email as not_invited, by design - an org stays invite-only over OAuth). Once
@@ -144,8 +152,13 @@
     </p>
     {% endif %}
 
-    {% if bring_in_available and not bring_in_state %}{{ bring_in_section() }}{% endif %}
     {% endif %}
+    </div>
+
+    {% if bring_in_available and not bring_in_state and not signup_closed %}
+    <div class="auth-aside-extra">{{ bring_in_section() }}</div>
+    {% endif %}
+   </div>
   </div>
 </div>
 </body>
