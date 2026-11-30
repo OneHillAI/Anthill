@@ -37,7 +37,7 @@ from tests.test_first_run_bring_in import (  # noqa: F401
     install_home,
 )
 
-FOUND = "We found an earlier Anthill on this Mac"
+FOUND = "We found your Anthill account on this Mac"
 NO_ACCOUNT = "There is no account on this Mac yet."  # the notice the Welcome page shows when sent from /login
 FLAG = "/setup?reason=no_account"
 
@@ -223,31 +223,35 @@ def test_the_result_holds_a_label_and_a_folder_and_nothing_about_the_account(bet
 def test_the_welcome_page_shows_the_earlier_copy_with_a_one_click_button(beta, tmp_path):
     folder = _release_folder(tmp_path)
     page = _client().get("/setup").text
-    assert f"{FOUND} (Anthill) with an account." in page
-    assert "Bring it in to keep your account, wiki and files" in page
+    assert f"{FOUND}</b> (Anthill)." in page and "Bring it in</button>" in page
     assert _offered(page) == [str(folder)]
     box = page.index('id="earlier-copy"')
     assert box < page.index('<form method="post" action="/setup">')  # above the account form
-    assert 'action="/setup/bring-in"' in page[box:] and "Bring in my account from Anthill" in page
+    assert 'action="/setup/bring-in"' in page[box:]
     assert (
         'name="folder" id="bring-in-folder"' in page
     )  # the manual field is still there, for other folders
 
 
-def test_the_first_run_page_offers_sign_in_and_reset_and_adds_the_bring_in_line(beta, tmp_path):
+def test_the_first_run_page_has_one_way_to_bring_in_and_keeps_sign_in_and_reset(beta, tmp_path):
     _release_folder(tmp_path)
     page = _client().get("/setup").text
-    # The maintainer's rule: the get-started card always offers a login and a password reset. The earlier-copy
-    # line is an extra, not a replacement (before: #380 swapped the Sign in line for it).
+    # One card with one button; no second "bring it in" line (docs/specs/welcome-simple.md). The maintainer's
+    # rule stays: the get-started card always offers a login and a password reset.
+    assert (
+        page.count('action="/setup/bring-in"') == 2
+    )  # the card, and the folded "another folder" form
+    assert page.count("Bring it in") == 1 and "Already have an account on this Mac?" not in page
     assert 'Already have an account? <a href="/login"' in page and 'href="/forgot"' in page
-    assert 'Already have an account on this Mac? <a href="#earlier-copy"' in page
+    assert page.count("Setting up for a team") == 1
 
 
-def test_with_no_earlier_copy_the_first_run_page_still_offers_sign_in_and_reset(beta):
+def test_with_no_earlier_copy_the_first_run_page_has_one_quiet_link_and_keeps_sign_in(beta):
     page = _client().get("/setup").text
     assert 'Already have an account? <a href="/login"' in page and 'href="/forgot"' in page
-    assert "Already have an account on this Mac?" not in page and FOUND not in page
-    assert "Bring in your account" in page  # the manual folder section is still offered
+    assert FOUND not in page and "Already used Anthill on this Mac? Bring in your account" in page
+    assert page.count('action="/setup/bring-in"') == 1  # the folder form, folded under that link
+    assert 'name="folder" id="bring-in-folder"' in page
 
 
 def test_sign_in_and_reset_on_a_first_run_go_to_the_welcome_page_with_the_flag(beta):

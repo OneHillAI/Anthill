@@ -623,7 +623,9 @@ input:focus, select:focus, textarea:focus {
 .divider { display: flex; align-items: center; gap: 12px; color: var(--muted);
   font-size: 13px; margin: 20px 0; }
 .divider::before, .divider::after { content:''; flex:1; border-top: 1px solid var(--border); }
-.auth-bring-link { text-align: center; margin-top: -8px; }
+.auth-bring { margin-top: 12px; }
+.auth-bring summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.auth-bring summary:hover { color: var(--text); }
 
 /* Desktop window (the app opens at 1200x820, 880 minimum): the sign-in family is a comfortable centred card, and
    the Welcome page is two columns - the story and steps on the left, the account form on the right. Below 860px
@@ -636,15 +638,12 @@ input:focus, select:focus, textarea:focus {
   .auth-box h1 { font-size: 26px; }
   .auth-box.auth-box-split { max-width: 980px; padding: 0; }
   .auth-split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  .auth-aside { grid-column: 1; grid-row: 1; padding: 40px 40px 0 44px; }
-  .auth-aside-extra { grid-column: 1; grid-row: 2; padding: 0 40px 40px 44px; }
+  .auth-aside { grid-column: 1; grid-row: 1; padding: 40px 40px 40px 44px; }
   /* the form starts level with the headline, not centred in a tall card, so it is in view on a 820px window */
-  .auth-main { grid-column: 2; grid-row: 1 / span 2; padding: 128px 44px 40px 40px; border-left: 1px solid var(--border); }
-  .auth-aside-extra:empty { display: none; }
+  .auth-main { grid-column: 2; grid-row: 1; padding: 128px 44px 40px 40px; border-left: 1px solid var(--border); }
   .auth-aside .auth-brand { flex-direction: row; align-items: center; gap: 12px; margin: 0 0 28px; }
   .auth-aside .auth-hill { width: 56px; }
   .auth-aside .subtitle { margin-bottom: 22px; }
-  .auth-bring-link { text-align: left; margin-top: 4px; }
   /* the four steps read as a list down the left column, every label shown */
   .auth-aside .wiz-steps { flex-direction: column; align-items: flex-start; gap: 0; margin: 0 0 18px; container-type: normal; }
   .auth-aside .wiz-steps .wiz-step .wiz-label { display: inline; font-size: 14px; }

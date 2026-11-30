@@ -46,18 +46,14 @@ def test_the_welcome_page_has_a_left_column_and_a_form_column():
 
 
 @pytest.mark.usefixtures("beta")
-def test_the_earlier_copy_box_and_the_bring_in_section_sit_in_the_left_column(tmp_path):
+def test_the_earlier_copy_box_and_the_other_folder_choice_sit_in_the_left_column(tmp_path):
     folder = _release_folder(tmp_path)
     page = _client().get("/setup").text
     main = page.index('class="auth-main"')
     assert FOUND in page and _offered(page) == [str(folder)]
     assert page.index('id="earlier-copy"') < main  # left column, above the form
-    assert (
-        page.index('id="bring-in"') > main
-    )  # the manual section follows the form in the markup ...
-    assert page.index('class="auth-aside-extra"') < page.index(
-        'id="bring-in"'
-    )  # ... but is a left-column block
+    assert page.index('id="bring-in"') < main  # the folder box is a left-column block too ...
+    assert "<details" in page[: page.index('id="bring-in"')]  # ... folded away until it is wanted
 
 
 @pytest.mark.usefixtures("beta")
