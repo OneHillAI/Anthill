@@ -7,13 +7,12 @@
 </head>
 <body>
 {% set bring_in_state = bring_in_error or bring_in_confirm_keys %}
-{% macro bring_in_section() %}
-    <div id="bring-in" style="margin-top:26px;padding-top:18px;border-top:1px solid var(--border)">
-      <h2 style="font-size:16px;margin:0 0 6px">Already used Anthill on this Mac? Bring in your account.</h2>
+{% macro bring_in_section(heading=True) %}
+    <div id="bring-in" style="margin-top:{{ '26px' if heading else '12px' }}">
+      {% if heading %}<h2 style="font-size:16px;margin:0 0 6px">Bring in your account</h2>{% endif %}
       <p class="text-sm text-muted">
-        Enter the folder you started Anthill from (the one that holds a <code>data</code> folder), or that
-        <code>data</code> folder. Your account, wikis and files are copied here and stay on this Mac;
-        the earlier copy is left as it is.
+        Enter the folder you started Anthill from (the one that holds a <code>data</code> folder). Your account,
+        wikis and files are copied here and stay on this Mac; the earlier copy is left as it is.
       </p>
       {% if bring_in_error %}<div class="alert alert-err">{{ bring_in_error }}</div>{% endif %}
       {% if bring_in_confirm_keys %}
@@ -47,11 +46,6 @@
     <h1>Welcome</h1>
     <p class="subtitle">A few quick steps and your private AI is ready - nothing else to install.</p>
     {% include "_setup_steps.html" %}
-    {% if bring_in_available %}
-    <p class="text-sm text-muted auth-bring-link">
-      Already used Anthill on this Mac? <a href="#bring-in">Bring in your account</a>
-    </p>
-    {% endif %}
     {% if not signup_closed %}
     {# Sent here by /login or /forgot on a first run (?reason=no_account): nothing to sign into yet. Text only. #}
     {% if no_account_notice %}
@@ -65,14 +59,21 @@
     <div id="earlier-copy" class="alert alert-ok" style="margin-top:16px">
       {% for copy in earlier_copies %}
       <form method="post" action="/setup/bring-in" style="{% if not loop.first %}margin-top:14px{% endif %}">
-        <p style="margin:0 0 10px"><b>We found an earlier Anthill on this Mac ({{ copy.label }}) with an account.</b>
-          Bring it in to keep your account, wiki and files.</p>
+        <p style="margin:0 0 10px"><b>We found your Anthill account on this Mac</b> ({{ copy.label }}).</p>
         <input type="hidden" name="folder" value="{{ copy.folder }}">
-        <button type="submit" class="btn btn-primary" style="width:100%">Bring in my account from {{ copy.label }}</button>
-        <p class="text-sm text-muted" style="margin:8px 0 0">The earlier copy is left as it is.</p>
+        <button type="submit" class="btn btn-primary" style="width:100%">Bring it in</button>
       </form>
       {% endfor %}
     </div>
+    <details class="auth-bring">
+      <summary>Choose another folder</summary>
+      {{ bring_in_section(heading=False) }}
+    </details>
+    {% elif bring_in_available and not bring_in_state %}
+    <details class="auth-bring" style="margin-top:16px">
+      <summary>Already used Anthill on this Mac? Bring in your account</summary>
+      {{ bring_in_section(heading=False) }}
+    </details>
     {% endif %}
     {% endif %}
     </div>
@@ -142,24 +143,15 @@
       Setting up for a team? Create your personal account first - you can set up an
       <b>organisation</b> later in Settings, under Organisation.
     </p>
-    {% if is_first_run and bring_in_available and earlier_copies %}
-    <p class="text-sm text-muted" style="margin-top:14px;text-align:center">
-      Already have an account on this Mac? <a href="#earlier-copy" style="color:var(--muted)">Bring it in</a>
-    </p>
-    {% endif %}
     {# Always offered (the maintainer's rule). On a first run /login and /forgot come back here with the
-       "no account yet" notice above, so they no longer seem to do nothing. #}
+       "no account yet" notice above, so they do not seem to do nothing. #}
     <p class="text-sm text-muted" style="margin-top:14px;text-align:center">
       Already have an account? <a href="/login" style="color:var(--muted)">Sign in</a>
       &middot; <a href="/forgot" style="color:var(--muted)">Forgot your password?</a>
     </p>
-
     {% endif %}
     </div>
 
-    {% if bring_in_available and not bring_in_state and not signup_closed %}
-    <div class="auth-aside-extra">{{ bring_in_section() }}</div>
-    {% endif %}
    </div>
   </div>
 </div>
