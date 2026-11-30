@@ -31,13 +31,17 @@
 <div class="set-cardh" style="margin:0 0 8px"><h3 style="font-size:16px">Choose your council<button type="button" class="help" aria-label="What a council is">?<span class="help-pop">Up to three open models answer in parallel and combine into one stronger result - the first checked is the lead that synthesises the rest.</span></button></h3></div>
 {% endif %}
 
+{# One button per region that has a model in any list below (local, too big for this machine, cloud), in a fixed order. #}
+{% set present = [] %}
+{% for fam in families %}{% if fam.region not in present %}{% set _ = present.append(fam.region) %}{% endif %}{% endfor %}
+{% for m in cloud_models %}{% if m.region not in present %}{% set _ = present.append(m.region) %}{% endif %}{% endfor %}
 <div class="mp-filter">
   <span class="text-sm text-muted">Model origin:</span>
   <button type="button" class="mp-chip on" data-region="all" onclick="mpFilter(this,'all')">All</button>
-  <button type="button" class="mp-chip" data-region="us" onclick="mpFilter(this,'us')">US</button>
-  <button type="button" class="mp-chip" data-region="eu" onclick="mpFilter(this,'eu')">EU</button>
-  <button type="button" class="mp-chip" data-region="china" onclick="mpFilter(this,'china')">China</button>
-  <button type="button" class="mp-chip" data-region="other" onclick="mpFilter(this,'other')">Other</button>
+  {% for key, label in model_regions %}{% if key in present %}
+  <button type="button" class="mp-chip" data-region="{{ key }}" onclick="mpFilter(this,'{{ key }}')">{{ label }}</button>
+  {% endif %}{% endfor %}
+  {% if 'other' in present %}<button type="button" class="mp-chip" data-region="other" onclick="mpFilter(this,'other')">Other</button>{% endif %}
 </div>
 
 {# Your machine: models that fit locally (fitting-first). Defaults to a SINGLE model - a local council
