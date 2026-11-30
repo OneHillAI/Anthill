@@ -6,6 +6,37 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+{% set bring_in_state = bring_in_error or bring_in_confirm_keys %}
+{% macro bring_in_section() %}
+    <div id="bring-in" style="margin-top:26px;padding-top:18px;border-top:1px solid var(--border)">
+      <h2 style="font-size:16px;margin:0 0 6px">Already used Anthill on this Mac? Bring in your account.</h2>
+      <p class="text-sm text-muted">
+        Enter the folder you started Anthill from (the one that holds a <code>data</code> folder), or that
+        <code>data</code> folder. Your account, wikis and files are copied here and stay on this Mac;
+        the earlier copy is left as it is.
+      </p>
+      {% if bring_in_error %}<div class="alert alert-err">{{ bring_in_error }}</div>{% endif %}
+      {% if bring_in_confirm_keys %}
+      <div class="alert alert-warn">
+        That folder has no saved keys (its <code>.env</code> file was not found or has no encryption key).
+        Your account and wikis will still come across, but passwords and API keys you stored in the earlier
+        copy cannot be read and will need entering again. Continue, or choose another folder.
+      </div>
+      {% endif %}
+      <form method="post" action="/setup/bring-in">
+        <div class="form-group">
+          <label for="bring-in-folder">Folder of the earlier copy</label>
+          <input type="text" name="folder" id="bring-in-folder" required value="{{ bring_in_folder }}"
+                 placeholder="/Users/you/Anthill" autocomplete="off" spellcheck="false">
+        </div>
+        {% if bring_in_confirm_keys %}<input type="hidden" name="without_keys" value="1">{% endif %}
+        <button type="submit" class="btn" style="width:100%">
+          {% if bring_in_confirm_keys %}Continue without the saved keys{% else %}Bring in my account{% endif %}
+        </button>
+      </form>
+      <p class="text-sm text-muted" style="margin-top:12px">This app keeps its data in <code>{{ bring_in_home }}</code>.</p>
+    </div>
+{% endmacro %}
 <div class="auth-wrap">
   <div class="auth-box">
     {% include "_auth_brand.html" %}
@@ -26,6 +57,21 @@
       &middot; <a href="/forgot" style="color:var(--muted)">Forgot your password?</a>
     </p>
     {% else %}
+
+    {% if bring_in_available and bring_in_state %}{{ bring_in_section() }}{% endif %}
+    {% if bring_in_available and earlier_copies and not bring_in_state %}
+    <div id="earlier-copy" class="alert alert-ok" style="margin-top:16px">
+      {% for copy in earlier_copies %}
+      <form method="post" action="/setup/bring-in" style="{% if not loop.first %}margin-top:14px{% endif %}">
+        <p style="margin:0 0 10px"><b>We found an earlier Anthill on this Mac ({{ copy.label }}) with an account.</b>
+          Bring it in to keep your account, wiki and files.</p>
+        <input type="hidden" name="folder" value="{{ copy.folder }}">
+        <button type="submit" class="btn btn-primary" style="width:100%">Bring in my account from {{ copy.label }}</button>
+        <p class="text-sm text-muted" style="margin:8px 0 0">The earlier copy is left as it is.</p>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
 
     {# OAuth sign-up only ever creates the FIRST account on an install (oauth_login_outcome rejects
        any other unknown email as not_invited, by design - an org stays invite-only over OAuth). Once
@@ -81,42 +127,24 @@
       Setting up for a team? Create your personal account first - you can set up an
       <b>organisation</b> later in Settings, under Organisation.
     </p>
-    {# Always offered, so someone who already has an account is never stuck on "Get started". #}
+    {# /login sends an install with no organisation straight back here, so on a first run a "Sign in" link
+       goes nowhere. Point at the earlier copy that holds the account, or say plainly there is none. #}
+    {% if is_first_run %}
+    <p class="text-sm text-muted" style="margin-top:14px;text-align:center">
+      {% if bring_in_available and earlier_copies %}
+      Already have an account on this Mac? <a href="#earlier-copy" style="color:var(--muted)">Bring it in</a>
+      {% else %}
+      No account was found on this Mac yet.
+      {% endif %}
+    </p>
+    {% else %}
     <p class="text-sm text-muted" style="margin-top:14px;text-align:center">
       Already have an account? <a href="/login" style="color:var(--muted)">Sign in</a>
       &middot; <a href="/forgot" style="color:var(--muted)">Forgot your password?</a>
     </p>
-
-    {% if bring_in_available %}
-    <div id="bring-in" style="margin-top:26px;padding-top:18px;border-top:1px solid var(--border)">
-      <h2 style="font-size:16px;margin:0 0 6px">Already used Anthill on this Mac? Bring in your account.</h2>
-      <p class="text-sm text-muted">
-        Enter the folder you started Anthill from (the one that holds a <code>data</code> folder), or that
-        <code>data</code> folder. Your account, wikis and files are copied here and stay on this Mac;
-        the earlier copy is left as it is.
-      </p>
-      {% if bring_in_error %}<div class="alert alert-err">{{ bring_in_error }}</div>{% endif %}
-      {% if bring_in_confirm_keys %}
-      <div class="alert alert-warn">
-        That folder has no saved keys (its <code>.env</code> file was not found or has no encryption key).
-        Your account and wikis will still come across, but passwords and API keys you stored in the earlier
-        copy cannot be read and will need entering again. Continue, or choose another folder.
-      </div>
-      {% endif %}
-      <form method="post" action="/setup/bring-in">
-        <div class="form-group">
-          <label for="bring-in-folder">Folder of the earlier copy</label>
-          <input type="text" name="folder" id="bring-in-folder" required value="{{ bring_in_folder }}"
-                 placeholder="/Users/you/Anthill" autocomplete="off" spellcheck="false">
-        </div>
-        {% if bring_in_confirm_keys %}<input type="hidden" name="without_keys" value="1">{% endif %}
-        <button type="submit" class="btn" style="width:100%">
-          {% if bring_in_confirm_keys %}Continue without the saved keys{% else %}Bring in my account{% endif %}
-        </button>
-      </form>
-      <p class="text-sm text-muted" style="margin-top:12px">This app keeps its data in <code>{{ bring_in_home }}</code>.</p>
-    </div>
     {% endif %}
+
+    {% if bring_in_available and not bring_in_state %}{{ bring_in_section() }}{% endif %}
     {% endif %}
   </div>
 </div>

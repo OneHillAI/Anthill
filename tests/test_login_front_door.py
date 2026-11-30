@@ -33,21 +33,24 @@ def test_login_redirects_to_setup_on_fresh_install(tmp_path, monkeypatch):
     r = client.get("/login", follow_redirects=False)
     assert r.status_code == 302
     assert r.headers["location"] == "/setup"
-    assert 'href="/login"' in client.get("/login").text  # the single welcome still offers "Sign in"
+    # /login on an empty install lands on the single welcome, which must not offer a "Sign in" link back to
+    # /login (it loops); it says plainly that no account was found (docs/specs/welcome-finds-earlier-copy.md).
+    welcome = client.get("/login").text
+    assert 'href="/login"' not in welcome and "No account was found on this Mac yet." in welcome
 
 
 def test_setup_is_the_single_first_run_welcome_personal_no_org(tmp_path, monkeypatch):
     # The one first-run screen creates a PERSONAL account with no organization setup required
-    # (docs/specs/signup-no-org.md). It always offers "Sign in" and "Forgot your password?", so nobody is stuck on "Get started".
+    # (docs/specs/signup-no-org.md). With no account anywhere, "Sign in" would only loop back here, so it
+    # says no account was found; "Sign in" and "Forgot your password?" come back once an account exists
+    # (docs/specs/welcome-finds-earlier-copy.md), and an earlier copy on this Mac is offered to bring in.
     client = _client(tmp_path, monkeypatch)
     r = client.get("/setup")
     assert r.status_code == 200
     assert (
         'name="admin_email"' in r.text and 'name="topology"' not in r.text
     )  # personal, no org chooser
-    assert (
-        'href="/login"' in r.text and 'href="/forgot"' in r.text
-    )  # sign in and reset: always offered
+    assert 'href="/login"' not in r.text and "No account was found on this Mac yet." in r.text
 
 
 def test_setup_offers_signin_after_account_creation(tmp_path, monkeypatch):
