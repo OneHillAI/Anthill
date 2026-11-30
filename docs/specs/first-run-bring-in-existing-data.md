@@ -50,8 +50,8 @@ choice was to create a second, empty account. The earlier account was never foun
    again, and is offered "Continue without the saved keys". Nothing is copied until they do. The app keeps its own keys.
 8. After the swap the engine and session factory are rebuilt on the new database with the normal start-up migrations,
    the owner and legacy-wiki start-up steps are re-run, and the person is redirected to `/login?brought_in=1` (or
-   `brought_in=keys` when the keys did not come), which shows a one-line notice. `/login` on an empty install still
-   redirects to `/setup`.
+   `brought_in=keys` when the keys did not come), which shows a one-line notice. `/login` on an empty install says there is no account
+   yet and links to `/setup` (docs/specs/first-run-sign-in-link.md).
 
 ## Known limits
 
@@ -66,7 +66,7 @@ choice was to create a second, empty account. The earlier account was never foun
 
 ## Acceptance
 
-- On an empty install, `/setup` shows the bring-in section and the app's data folder; `/login` still redirects to `/setup`.
+- On an empty install, `/setup` shows the bring-in section and the app's data folder; `/login` says there is no account yet and links to `/setup` (docs/specs/first-run-sign-in-link.md; it used to redirect).
 - Bringing in a project folder, or its `data` folder, lets the person sign in with the old email and password, the old wiki
   pages exist, `secrets.env` is 0600 and holds the old keys, and an encrypted field from the old database decrypts.
 - Refused with the new install unchanged: not a folder, no `anthill.db`, a SQLite file that is not Anthill's or has no

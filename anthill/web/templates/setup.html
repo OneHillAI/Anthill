@@ -135,22 +135,17 @@
       Setting up for a team? Create your personal account first - you can set up an
       <b>organisation</b> later in Settings, under Organisation.
     </p>
-    {# /login sends an install with no organisation straight back here, so on a first run a "Sign in" link
-       goes nowhere. Point at the earlier copy that holds the account, or say plainly there is none. #}
-    {% if is_first_run %}
+    {% if is_first_run and bring_in_available and earlier_copies %}
     <p class="text-sm text-muted" style="margin-top:14px;text-align:center">
-      {% if bring_in_available and earlier_copies %}
       Already have an account on this Mac? <a href="#earlier-copy" style="color:var(--muted)">Bring it in</a>
-      {% else %}
-      No account was found on this Mac yet.
-      {% endif %}
     </p>
-    {% else %}
+    {% endif %}
+    {# Always offered (the maintainer's rule). On a first run /login says there is no account yet and points back
+       here or to the earlier copy, so it no longer loops. #}
     <p class="text-sm text-muted" style="margin-top:14px;text-align:center">
       Already have an account? <a href="/login" style="color:var(--muted)">Sign in</a>
       &middot; <a href="/forgot" style="color:var(--muted)">Forgot your password?</a>
     </p>
-    {% endif %}
 
     {% endif %}
     </div>

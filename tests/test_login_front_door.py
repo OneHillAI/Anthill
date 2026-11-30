@@ -26,31 +26,33 @@ def _client(tmp_path, monkeypatch):
     return TestClient(app_mod.app)
 
 
-def test_login_redirects_to_setup_on_fresh_install(tmp_path, monkeypatch):
-    # No account yet: /login must not render a second "set up your organization" welcome -
-    # it sends the user to the single /setup front door.
+def test_login_on_a_fresh_install_says_there_is_no_account_instead_of_redirecting(
+    tmp_path, monkeypatch
+):
+    # Was: /login redirected to /setup, so "Sign in" on the Welcome page looped. The maintainer's rule is that
+    # the get-started card always offers a login, so /login now answers: no account yet, and the way forward
+    # (docs/specs/first-run-sign-in-link.md). There is still one welcome: no second "set up" screen.
     client = _client(tmp_path, monkeypatch)
     r = client.get("/login", follow_redirects=False)
-    assert r.status_code == 302
-    assert r.headers["location"] == "/setup"
-    # /login on an empty install lands on the single welcome, which must not offer a "Sign in" link back to
-    # /login (it loops); it says plainly that no account was found (docs/specs/welcome-finds-earlier-copy.md).
-    welcome = client.get("/login").text
-    assert 'href="/login"' not in welcome and "No account was found on this Mac yet." in welcome
+    assert r.status_code == 200
+    assert "There is no account on this Mac yet." in r.text
+    assert 'href="/setup"' in r.text and "Create your account" in r.text
+    assert 'type="password"' not in r.text and 'action="/login"' not in r.text
 
 
 def test_setup_is_the_single_first_run_welcome_personal_no_org(tmp_path, monkeypatch):
     # The one first-run screen creates a PERSONAL account with no organization setup required
-    # (docs/specs/signup-no-org.md). With no account anywhere, "Sign in" would only loop back here, so it
-    # says no account was found; "Sign in" and "Forgot your password?" come back once an account exists
-    # (docs/specs/welcome-finds-earlier-copy.md), and an earlier copy on this Mac is offered to bring in.
+    # (docs/specs/signup-no-org.md). It always offers "Sign in" and "Forgot your password?", so nobody is
+    # stuck on "Get started"; on a first run those lead to a page that says there is no account yet, not a loop.
     client = _client(tmp_path, monkeypatch)
     r = client.get("/setup")
     assert r.status_code == 200
     assert (
         'name="admin_email"' in r.text and 'name="topology"' not in r.text
     )  # personal, no org chooser
-    assert 'href="/login"' not in r.text and "No account was found on this Mac yet." in r.text
+    assert (
+        'href="/login"' in r.text and 'href="/forgot"' in r.text
+    )  # sign in and reset: always offered
 
 
 def test_setup_offers_signin_after_account_creation(tmp_path, monkeypatch):

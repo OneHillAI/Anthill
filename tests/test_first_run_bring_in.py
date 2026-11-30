@@ -153,9 +153,11 @@ def test_first_run_page_offers_bringing_in_and_names_the_data_folder(home):
     assert f"This app keeps its data in <code>{home}</code>" in r.text
 
 
-def test_login_on_an_empty_install_still_goes_to_setup(home):
+def test_login_on_an_empty_install_names_the_way_forward_instead_of_redirecting(home):
+    # Was a redirect to /setup (a loop from the Welcome page's Sign in); see docs/specs/first-run-sign-in-link.md.
     r = _client().get("/login", follow_redirects=False)
-    assert r.status_code == 302 and r.headers["location"] == "/setup"
+    assert r.status_code == 200 and "There is no account on this Mac yet." in r.text
+    assert 'href="/setup"' in r.text
 
 
 def test_no_bring_in_section_for_a_shared_server_or_a_remote_visitor(home, monkeypatch):
