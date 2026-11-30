@@ -34,6 +34,7 @@ from starlette.background import BackgroundTask
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import __version__, keystore
+from ..hosting.regions import REGION_LABELS, REGIONS, region_for_origin
 from ..mesh_auth import require_mesh
 from ..platform_layer import hidden_window_kwargs
 from ..wiki import answer_record, doc_index
@@ -419,6 +420,8 @@ def _utc_iso(dt) -> str:
 templates.env.filters["utc_iso"] = _utc_iso
 templates.env.globals["answer_panel"] = answer_panel.panel
 templates.env.filters["original_name"] = original_name
+templates.env.globals["model_regions"] = REGIONS
+templates.env.globals["model_region_labels"] = REGION_LABELS
 
 
 def _as_utc(dt):
@@ -3282,36 +3285,10 @@ def _start_model_pull(org_id: int, tag: str, *, activate_when_done: bool = True)
     threading.Thread(target=_run, daemon=True).start()
 
 
-_EU_COUNTRIES = (
-    "france",
-    "germany",
-    "netherlands",
-    "spain",
-    "italy",
-    "sweden",
-    "finland",
-    "poland",
-    "ireland",
-    "belgium",
-    "austria",
-    "europe",
-    "eu",
-)
-
-
 def _origin_region(origin: str) -> str:
-    """Bucket a model's origin string ("Meta, US" / "Alibaba, China" / "Mistral, France") into a coarse
-    sovereignty region for the picker's origin filter: us | eu | china | other. Reads the country part
-    (after the last comma) so the filter is stable even as new labs are added to the catalog."""
-    o = (origin or "").lower()
-    tail = o.rsplit(",", 1)[-1].strip() if "," in o else o
-    if "china" in tail:
-        return "china"
-    if tail in ("us", "usa", "u.s", "u.s.", "united states", "america"):
-        return "us"
-    if any(c == tail or c in tail.split() for c in _EU_COUNTRIES):
-        return "eu"
-    return "other"
+    """The picker's region key for a model's origin text ("Meta, US" / "Alibaba, China" / "Mistral, France"):
+    one of the ten model regions, or "other". See anthill/hosting/regions.py."""
+    return region_for_origin(origin)
 
 
 def _model_picker_view(cfg):

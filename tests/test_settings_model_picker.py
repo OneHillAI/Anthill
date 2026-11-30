@@ -44,12 +44,21 @@ def test_picker_shows_fit_capability_and_origin(tmp_path, monkeypatch):
     assert "Model origin:" in body  # the origin/sovereignty filter
 
 
-def test_picker_has_a_sovereignty_origin_filter(tmp_path, monkeypatch):
+def test_picker_has_a_region_filter(tmp_path, monkeypatch):
     c, _ = _client(tmp_path, monkeypatch)
     body = c.get("/personalize").text
     assert "Model origin:" in body
-    for region in (">US<", ">EU<", ">China<", ">Other<"):
-        assert region in body, region
+    # The shipped catalogue holds US, Chinese and French labs: those regions get a button, and a
+    # region with no model gets none.
+    for key, label in (
+        ("north_america", "North America"),
+        ("east_asia", "East Asia"),
+        ("europe", "Europe"),
+    ):
+        assert f'class="mp-chip" data-region="{key}"' in body, key
+        assert f">{label}</button>" in body, label
+    for key in ("us", "eu", "china", "oceania", "central_asia", "other"):
+        assert f'class="mp-chip" data-region="{key}"' not in body, key
     assert "mpFilter" in body  # the client-side filter handler
     assert "data-region=" in body  # rows carry a region for the filter to match
 
@@ -182,15 +191,17 @@ def test_selecting_a_non_catalog_installed_model_as_lead_saves_with_no_catalog_c
 def test_origin_region_bucketing():
     from anthill.web.app import _origin_region
 
-    assert _origin_region("Meta, US") == "us"
-    assert _origin_region("OpenAI, US") == "us"
-    assert _origin_region("Alibaba, China") == "china"
-    assert _origin_region("DeepSeek, China") == "china"
-    assert _origin_region("Mistral, France") == "eu"
-    assert _origin_region("Some Lab, Canada") == "other"
+    assert _origin_region("Meta, US") == "north_america"
+    assert _origin_region("OpenAI, US") == "north_america"
+    assert _origin_region("Alibaba, China") == "east_asia"
+    assert _origin_region("DeepSeek, China") == "east_asia"
+    assert _origin_region("Mistral, France") == "europe"
+    assert _origin_region("Mistral AI, France (EU)") == "europe"
+    assert _origin_region("Some Lab, Canada") == "north_america"
     assert _origin_region("") == "other"
-    # a country merely CONTAINING "us" (Belarus, Cyprus) must not be mislabelled US
-    assert _origin_region("Foo, Belarus") != "us"
+    assert _origin_region("Foo, Atlantis") == "other"
+    # a country merely CONTAINING "us" (Belarus, Cyprus) must not be mislabelled North America
+    assert _origin_region("Foo, Belarus") == "europe"
 
 
 def test_picker_only_lets_you_select_a_fitting_model(tmp_path, monkeypatch):

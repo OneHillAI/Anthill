@@ -850,8 +850,8 @@ def test_setup_model_list_is_a_council_builder_with_fit_and_origin(tmp_path):
     assert 'class="mp-list"' in body and 'name="council_models"' in body  # council checkboxes
     assert 'class="fit' in body  # per-model fit verdict
     assert "Model origin:" in body and "mpFilter" in body  # the origin filter + its handler
-    for region in (">US<", ">EU<", ">China<", ">Other<"):
-        assert region in body, region
+    for label in ("North America", "East Asia", "Europe"):  # one button per region that has a model
+        assert f">{label}</button>" in body, label
 
 
 def test_setup_model_list_collapses_models_too_big_for_this_machine(tmp_path, monkeypatch):
