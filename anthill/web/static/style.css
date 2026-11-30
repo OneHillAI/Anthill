@@ -605,7 +605,13 @@ input:focus, select:focus, textarea:focus {
 
 /* auth pages */
 .auth-wrap { display: flex; align-items: center; justify-content: center;
-  min-height: 100vh; background: linear-gradient(160deg,#EEF2EF,#E3EAE6); }
+  min-height: 100vh; background: var(--bg); }
+/* The backdrop is a faint green wash built from the theme tokens, so it follows light, dark and the
+   Appearance override (light: the same pale green-grey as before; dark: a deep charcoal-green). */
+@supports (background: color-mix(in srgb, red 5%, blue)) {
+  .auth-wrap { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 5%, var(--bg)),
+    color-mix(in srgb, var(--accent) 10%, var(--bg))); }
+}
 .auth-box { background: var(--surface); border-radius: 16px; padding: 40px;
   width: 100%; max-width: 480px; box-shadow: 0 8px 32px rgba(26,17,10,.30); }
 .auth-brand { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: -6px 0 22px; }
@@ -620,10 +626,11 @@ input:focus, select:focus, textarea:focus {
 .auth-bring-link { text-align: center; margin-top: -8px; }
 
 /* Desktop window (the app opens at 1200x820, 880 minimum): the sign-in family is a comfortable centred card, and
-   the Welcome page is two columns - the story and steps on the left, the account form on the right. Below 900px
-   (a phone in a browser) none of this applies and every page is the single narrow column above.
+   the Welcome page is two columns - the story and steps on the left, the account form on the right. Below 860px
+   (a phone in a browser; the app window is never narrower than 880) none of this applies and every page is the
+   single narrow column above.
    docs/specs/auth-pages-desktop-layout.md */
-@media (min-width: 900px) {
+@media (min-width: 860px) {
   .auth-wrap { padding: 32px 24px; box-sizing: border-box; }
   .auth-box { max-width: 540px; padding: 48px; }
   .auth-box h1 { font-size: 26px; }
