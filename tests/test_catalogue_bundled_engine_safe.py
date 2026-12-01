@@ -66,4 +66,4 @@ def test_the_first_run_suggestion_is_never_a_refused_model(bundled_catalogue, me
 
 
 def test_the_rest_of_the_catalogue_is_untouched(bundled_catalogue):
-    assert len(bundled_catalogue) == 39
+    assert len(bundled_catalogue) == 43  # 39, plus the four regional rows (#390)

@@ -48,16 +48,18 @@ def test_picker_has_a_region_filter(tmp_path, monkeypatch):
     c, _ = _client(tmp_path, monkeypatch)
     body = c.get("/personalize").text
     assert "Model origin:" in body
-    # The shipped catalogue holds US, Chinese and French labs: those regions get a button, and a
-    # region with no model gets none.
+    # The shipped catalogue holds US, Chinese, French and Singaporean labs, and two labs with no stated
+    # country: those regions get a button, and a region with no model gets none.
     for key, label in (
         ("north_america", "North America"),
         ("east_asia", "East Asia"),
         ("europe", "Europe"),
+        ("southeast_asia", "Southeast Asia"),
+        ("other", "Other"),
     ):
         assert f'class="mp-chip" data-region="{key}"' in body, key
         assert f">{label}</button>" in body, label
-    for key in ("us", "eu", "china", "oceania", "central_asia", "other"):
+    for key in ("us", "eu", "china", "oceania", "central_asia"):
         assert f'class="mp-chip" data-region="{key}"' not in body, key
     assert "mpFilter" in body  # the client-side filter handler
     assert "data-region=" in body  # rows carry a region for the filter to match
