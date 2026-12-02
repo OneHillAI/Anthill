@@ -1,1 +1,0 @@
-**The picker no longer labels a tight model as recommended while other models on your machine run comfortably.** A model that only just fits (for example an 11B model on a 16 GB Mac) is shown as tight and is not the suggestion for its family unless nothing on the machine runs comfortably.
