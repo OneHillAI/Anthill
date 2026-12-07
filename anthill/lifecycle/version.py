@@ -7,10 +7,12 @@ from urllib.parse import quote, unquote
 
 # Provenance is a trailing HTML comment so it never disturbs the H1/summary/Related
 # structure the index and normalizer read from the top of the page.
+# The fields exclude "<" (a written tag never holds one: the source is percent-encoded) so a search
+# that fails at one "<!--" stops at the next and the scan stays linear on hostile text (#398).
 PROVENANCE_RE = re.compile(
-    r"<!--\s*anthill:\s*model=(?P<model>\S+)\s+ingested=(?P<date>\S+)"
-    r"(?:\s+pipeline=(?P<pipeline>\S+))?"
-    r"(?:\s+source=(?P<source>\S+))?\s*-->"
+    r"<!--\s*anthill:\s*model=(?P<model>[^\s<]+)\s+ingested=(?P<date>[^\s<]+)"
+    r"(?:\s+pipeline=(?P<pipeline>[^\s<]+))?"
+    r"(?:\s+source=(?P<source>[^\s<]+))?\s*-->"
 )
 
 # The writer recorded on a short note filed as uploaded (#181): no model wrote it, so there is
