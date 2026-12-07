@@ -10,6 +10,7 @@
   <a href="/wiki" class="{% if _kp.startswith('/wiki') and not _kp.startswith('/wiki/review') %}active{% endif %}">Wiki</a>
   <a href="/snippets" class="{% if _kp.startswith('/snippets') %}active{% endif %}">Snippets</a>
   <a href="/memory" class="{% if _kp.startswith('/memory') %}active{% endif %}">Memory</a>
+  <a href="/core-page" class="{% if _kp.startswith('/core-page') %}active{% endif %}">Core page</a>
   <a href="/skills" class="{% if _kp.startswith('/skills') %}active{% endif %}">Skills</a>
   <a href="/knowledge/suggestions" class="{% if _kp.startswith('/knowledge/suggestions') or _kp.startswith('/wiki/review') %}active{% endif %}">Needs review{% if nav_badges and nav_badges.suggestions %} <span class="nav-badge">{{ nav_badges.suggestions }}</span>{% endif %}</a>
 </div>
@@ -22,9 +23,10 @@
   '/snippets': 'Save any answer as a personal wiki note in one click.',
   '/memory': 'Facts your AI remembers on its own, recalled when they are relevant.',
   '/skills': 'Reusable procedures your AI follows - adopt a template or teach one.',
+  '/core-page': 'What your AI always knows about you: private to you, kept short, yours to edit.',
   '/review': 'Everything waiting for your decision: held uploads, flagged pages, pages and skills your AI proposed. Open one to read, edit and decide; nothing is added or changed until you approve.'
 } %}
-{% set _tabkey = '/review' if _kp.startswith('/knowledge/suggestions') or _kp.startswith('/wiki/review') else '/wiki' if _kp.startswith('/wiki') else '/snippets' if _kp.startswith('/snippets') else '/memory' if _kp.startswith('/memory') else '/skills' if _kp.startswith('/skills') else '/wiki' %}
+{% set _tabkey = '/core-page' if _kp.startswith('/core-page') else '/review' if _kp.startswith('/knowledge/suggestions') or _kp.startswith('/wiki/review') else '/wiki' if _kp.startswith('/wiki') else '/snippets' if _kp.startswith('/snippets') else '/memory' if _kp.startswith('/memory') else '/skills' if _kp.startswith('/skills') else '/wiki' %}
 <div class="know-hint">
   <span>{{ _hint[_tabkey] }}</span>
   <a href="#" onclick="anthillKnowIntro(true);return false">What is this?</a>

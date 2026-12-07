@@ -8,7 +8,7 @@ from datetime import datetime
 from urllib.parse import quote
 
 from ..common.text import first_h1
-from ..wiki import items
+from ..wiki import core_page, items
 from ..wiki.doc_context import original_name
 
 LIFECYCLE_CHIPS = {"superseded": "Replaced", "archived": "Archived", "trashed": "Removed"}
@@ -93,6 +93,8 @@ def _page_row(
 ) -> dict:
     slug = quote(path.stem)
     chips = _chips(rec, source_removed=source_gone)
+    if core_page.is_core_page(path):
+        return _core_row(path, title, rec, mtime, query, chips)
     return {
         "kind": "page",
         "key": path.stem,
@@ -108,6 +110,26 @@ def _page_row(
         "edit_href": f"/wiki/page/{slug}/edit{query}",
         "remove_href": f"/wiki/remove?kind=page&name={slug}&scope={scope}"
         + (f"&team_id={team_id}" if team_id else ""),
+    }
+
+
+def _core_row(path, title, rec, mtime, query, chips) -> dict:
+    """The core page: guidance, not knowledge. It opens its own screen, says it is private and cannot be removed here."""
+    slug = quote(path.stem)
+    return {
+        "kind": "page",
+        "key": path.stem,
+        "record": rec,
+        "title": title,
+        "href": "/core-page",
+        "chips": ["Private", *chips],
+        "unchecked": False,
+        "links": [],
+        "links_label": "Made from",
+        "when": _day(rec, mtime),
+        "details_href": f"/wiki/item?kind=page&name={slug}" + query.replace("?", "&"),
+        "edit_href": "/core-page",
+        "remove_href": "",
     }
 
 
