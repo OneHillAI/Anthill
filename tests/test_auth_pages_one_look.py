@@ -90,7 +90,8 @@ def test_the_pages_use_the_same_placeholders_and_copy(tmp_path, monkeypatch):
 def test_the_card_is_one_width_for_every_page(tmp_path, monkeypatch):
     _, pages = _pages(tmp_path, monkeypatch)
     for name, html in pages.items():
-        assert re.search(r'<div class="auth-box">', html), name  # no per-page width override
+        # no per-page width override; the Welcome page adds the two-column modifier (docs/specs/auth-pages-desktop-layout.md)
+        assert re.search(r'<div class="auth-box( auth-box-split)?">', html), name
     css = Path("anthill/web/static/style.css").read_text()
     assert re.search(r"\.auth-box \{[^}]*max-width: 480px", css)
 

@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import secrets
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from time import monotonic
@@ -33,6 +34,7 @@ from starlette.background import BackgroundTask
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import __version__, keystore
+from ..hosting.regions import REGION_LABELS, REGIONS, region_for_origin
 from ..mesh_auth import require_mesh
 from ..platform_layer import hidden_window_kwargs
 from ..wiki import answer_record, doc_index
@@ -418,6 +420,8 @@ def _utc_iso(dt) -> str:
 templates.env.filters["utc_iso"] = _utc_iso
 templates.env.globals["answer_panel"] = answer_panel.panel
 templates.env.filters["original_name"] = original_name
+templates.env.globals["model_regions"] = REGIONS
+templates.env.globals["model_region_labels"] = REGION_LABELS
 
 
 def _as_utc(dt):
@@ -430,6 +434,8 @@ def _as_utc(dt):
 
 _engine = None
 _SessionFactory = None
+# Serialises set-up in _ensure_engine. Not re-entrant: set-up never calls _db() or _new_session().
+_ENGINE_LOCK = threading.Lock()
 _scheduler_started = False
 
 
@@ -1015,30 +1021,44 @@ _request_sessions: contextvars.ContextVar[list | None] = contextvars.ContextVar(
 
 def _ensure_engine() -> None:
     """Initialise the engine and sessions once, including snapshotted schema migrations and the
-    leaked-password display-name remediation."""
+    leaked-password display-name remediation.
+
+    Safe to call from several threads at once (the desktop sidecar's background thread and uvicorn's
+    start-up hook both do): set-up runs under a lock, on local variables, and `_engine` and
+    `_SessionFactory` are published together only after every step has finished. A caller that arrives
+    mid set-up waits for it; a set-up that fails publishes nothing, so the next call tries again
+    instead of finding an engine with no session factory."""
     global _engine, _SessionFactory
-    if _engine is not None:
+    if _engine is not None and _SessionFactory is not None:
         return
-    _engine = get_engine()
-    create_tables(_engine)
-    from .migrate import ensure_columns
+    with _ENGINE_LOCK:
+        if _engine is not None and _SessionFactory is not None:
+            return  # another thread finished set-up while this one waited
+        engine = get_engine()
+        create_tables(engine)
+        from .migrate import ensure_columns
 
-    def _snapshot_before_migrate(cols):
-        from ..backup import snapshot_db
+        def _snapshot_before_migrate(cols):
+            from ..backup import snapshot_db
 
-        snapshot_db(reason="pre-migration")  # reversible safety copy before any schema change
+            snapshot_db(reason="pre-migration")  # reversible safety copy before any schema change
 
-    ensure_columns(_engine, before_change=_snapshot_before_migrate)  # additive; snapshots first
-    _scrub_password_display_names(_engine)  # remediate any leaked-password display name (security)
-    from sqlalchemy.orm import sessionmaker
+        ensure_columns(engine, before_change=_snapshot_before_migrate)  # additive; snapshots first
+        # Remediate any leaked-password display name (security).
+        _scrub_password_display_names(engine)
+        from sqlalchemy.orm import sessionmaker
 
-    _SessionFactory = sessionmaker(bind=_engine, autocommit=False, autoflush=False)
+        factory = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+        _SessionFactory = factory  # both set only now, after set-up succeeded
+        _engine = engine
 
 
 def _new_session() -> Session:
     """A fresh standalone Session. The caller owns its lifecycle and must close it."""
     _ensure_engine()
-    return _SessionFactory()
+    factory = _SessionFactory
+    assert factory is not None  # _ensure_engine publishes it, or raises
+    return factory()
 
 
 def _db() -> Session:
@@ -2545,6 +2565,9 @@ def setup_get(request: Request, user=Depends(_current_user)):
             "is_first_run": is_first_run,
             "signup_closed": not signup_is_open(db, request),
             "needs_setup_token": first_account_needs_token(db),
+            # Only the one fixed token, and only on a first run; any other value is ignored, never echoed.
+            "no_account_notice": is_first_run
+            and request.query_params.get("reason") == "no_account",
             **bring_in.page_context(request, is_first_run),
             **ctx,
         },
@@ -2846,7 +2869,6 @@ def local_model_status(user: dict = Depends(_require_user)):
 
 import atexit  # noqa: E402
 import contextlib  # noqa: E402
-import threading  # noqa: E402
 import time  # noqa: E402
 from typing import Any  # noqa: E402
 
@@ -3263,36 +3285,10 @@ def _start_model_pull(org_id: int, tag: str, *, activate_when_done: bool = True)
     threading.Thread(target=_run, daemon=True).start()
 
 
-_EU_COUNTRIES = (
-    "france",
-    "germany",
-    "netherlands",
-    "spain",
-    "italy",
-    "sweden",
-    "finland",
-    "poland",
-    "ireland",
-    "belgium",
-    "austria",
-    "europe",
-    "eu",
-)
-
-
 def _origin_region(origin: str) -> str:
-    """Bucket a model's origin string ("Meta, US" / "Alibaba, China" / "Mistral, France") into a coarse
-    sovereignty region for the picker's origin filter: us | eu | china | other. Reads the country part
-    (after the last comma) so the filter is stable even as new labs are added to the catalog."""
-    o = (origin or "").lower()
-    tail = o.rsplit(",", 1)[-1].strip() if "," in o else o
-    if "china" in tail:
-        return "china"
-    if tail in ("us", "usa", "u.s", "u.s.", "united states", "america"):
-        return "us"
-    if any(c == tail or c in tail.split() for c in _EU_COUNTRIES):
-        return "eu"
-    return "other"
+    """The picker's region key for a model's origin text ("Meta, US" / "Alibaba, China" / "Mistral, France"):
+    one of the ten model regions, or "other". See anthill/hosting/regions.py."""
+    return region_for_origin(origin)
 
 
 def _model_picker_view(cfg):
@@ -3360,6 +3356,9 @@ def _model_picker_view(cfg):
             m, mem_gb, kind=kind, context_k=8.0, concurrency=1, system_ram_gb=system_ram_gb
         )
 
+    # A tight model is never labelled recommended while another model here runs comfortably (#416); a
+    # machine where nothing is comfortable still gets its best tight pick as the default.
+    comfortable_anywhere = any(_tier(m) == "recommended" for m in LOCAL_CATALOG)
     families = []
     family_pick = {}  # family -> the Model to preselect: the largest that runs WELL (comfortable),
     for (
@@ -3384,7 +3383,11 @@ def _model_picker_view(cfg):
                 == "tight",  # runs, but leaves little headroom (issue #416)
                 "offload": tiers[m.ollama_tag]
                 == "offload",  # overflows VRAM, but a modest MoE CPU-RAM spill still runs (slower)
-                "recommended": bool(pick and m.ollama_tag == pick.ollama_tag),
+                "recommended": bool(
+                    pick
+                    and m.ollama_tag == pick.ollama_tag
+                    and (tiers[m.ollama_tag] == "recommended" or not comfortable_anywhere)
+                ),
                 "installed": bool(row_installed_tag(m, installed)),
                 # the tag actually on disk (an older plain tag this row replaces, or its own): what Uninstall removes
                 "installed_tag": row_installed_tag(m, installed),
@@ -4227,9 +4230,10 @@ def login_get(request: Request, user=Depends(_current_user)):
     # First run (no account yet): the front door is account creation, not a sign-in form with
     # nothing to sign into. Send them to /setup - a single welcome that offers a solo account
     # ("just me, on this Mac") or an organization - instead of a second "set up your organization"
-    # screen that duplicates it and misframes solo use as org-required.
+    # screen that duplicates it and misframes solo use as org-required. The fixed ``reason`` flag lets that page say
+    # why they landed there, so "Sign in" on the Welcome page is not a click that seems to do nothing.
     if _db().query(Organization).count() == 0:
-        return RedirectResponse("/setup", status_code=302)
+        return RedirectResponse("/setup?reason=no_account", status_code=302)
     ctx = _sso_ctx()
     resp = templates.TemplateResponse(
         request,
@@ -4457,7 +4461,7 @@ def _reset_invalid(request: Request):
 def forgot_get(request: Request):
     db = _db()
     if db.query(Organization).count() == 0:  # first run: nothing to reset yet
-        return RedirectResponse("/setup", status_code=302)
+        return RedirectResponse("/setup?reason=no_account", status_code=302)
     return templates.TemplateResponse(request, "forgot.html", {"request": request, "sent": False})
 
 

@@ -55,6 +55,9 @@ SECRET_NAMES = (
 )
 _KEY_NAMES = ("ANTHILL_JWT_SECRET", "ANTHILL_ENCRYPTION_KEY")
 _ENV_READ_LIMIT = 64 * 1024
+# The data folder names of the release app and the beta app (anthill/desktop.py ``data_dir``, from
+# ``ANTHILL_APP_NAME``); platformdirs puts both under the same parent on every platform.
+APP_FOLDER_NAMES = ("Anthill", "Anthill Beta")
 _STARTUP_STEPS = (
     "_ensure_install_owner",
     "_claim_legacy_org_wiki",
@@ -104,6 +107,53 @@ class _Old:
         return [self.base / ".env", self.data / "secrets.env"]
 
 
+@dataclass(frozen=True)
+class EarlierCopy:
+    """An earlier Anthill app folder found beside this one: a name to show and the folder to bring in. No
+    account details are read out of it."""
+
+    label: str
+    folder: str
+
+
+def find_earlier_copies() -> list[EarlierCopy]:
+    """The other Anthill app's data folders beside this install's, each holding a database with an account.
+
+    The release app ("Anthill") and the beta app ("Anthill Beta") keep their data in sibling folders
+    (``~/Library/Application Support`` on a Mac, ``%LOCALAPPDATA%`` on Windows, ``~/.local/share`` on Linux),
+    so a person who opens the beta finds no account. Only those two names, directly beside the current data
+    home, are looked at, each database through the same read-only open and checks the bring-in itself uses.
+    Nothing is written and nothing but a label and a folder is returned. Never raises."""
+    try:
+        home = data_paths()["home"]
+        parent = home.parent
+        names = sorted(p.name for p in parent.iterdir() if p.name in APP_FOLDER_NAMES)
+    except (OSError, ValueError):
+        return []
+    found = []
+    for name in names:
+        folder = parent / name
+        if _is_earlier_copy(folder, home):
+            found.append(EarlierCopy(label=name, folder=str(folder)))
+    return found
+
+
+def _is_earlier_copy(folder: Path, home: Path) -> bool:
+    try:
+        db_file = folder / "anthill.db"
+        if folder.is_symlink() or not folder.is_dir():
+            return False
+        if home.exists() and folder.samefile(home):
+            return False
+        if db_file.is_symlink() or not db_file.is_file():
+            return False
+        with closing(_open_readonly(db_file)) as con:
+            _check_is_anthill(con)
+    except (BringInError, sqlite3.Error, OSError, ValueError):
+        return False
+    return True
+
+
 def page_context(request: Request, is_first_run: bool) -> dict:
     """What the first-run page needs to show the bring-in section."""
     from . import app as web_app
@@ -115,6 +165,7 @@ def page_context(request: Request, is_first_run: bool) -> dict:
         db.close()
     return {
         "bring_in_available": available,
+        "earlier_copies": find_earlier_copies() if available else [],
         "bring_in_home": str(data_paths()["home"]) if available else "",
         "bring_in_error": "",
         "bring_in_folder": "",

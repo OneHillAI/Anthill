@@ -605,7 +605,13 @@ input:focus, select:focus, textarea:focus {
 
 /* auth pages */
 .auth-wrap { display: flex; align-items: center; justify-content: center;
-  min-height: 100vh; background: linear-gradient(160deg,#EEF2EF,#E3EAE6); }
+  min-height: 100vh; background: var(--bg); }
+/* The backdrop is a faint green wash built from the theme tokens, so it follows light, dark and the
+   Appearance override (light: the same pale green-grey as before; dark: a deep charcoal-green). */
+@supports (background: color-mix(in srgb, red 5%, blue)) {
+  .auth-wrap { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 5%, var(--bg)),
+    color-mix(in srgb, var(--accent) 10%, var(--bg))); }
+}
 .auth-box { background: var(--surface); border-radius: 16px; padding: 40px;
   width: 100%; max-width: 480px; box-shadow: 0 8px 32px rgba(26,17,10,.30); }
 .auth-brand { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: -6px 0 22px; }
@@ -617,6 +623,32 @@ input:focus, select:focus, textarea:focus {
 .divider { display: flex; align-items: center; gap: 12px; color: var(--muted);
   font-size: 13px; margin: 20px 0; }
 .divider::before, .divider::after { content:''; flex:1; border-top: 1px solid var(--border); }
+.auth-bring { margin-top: 12px; }
+.auth-bring summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.auth-bring summary:hover { color: var(--text); }
+
+/* Desktop window (the app opens at 1200x820, 880 minimum): the sign-in family is a comfortable centred card, and
+   the Welcome page is two columns - the story and steps on the left, the account form on the right. Below 860px
+   (a phone in a browser; the app window is never narrower than 880) none of this applies and every page is the
+   single narrow column above.
+   docs/specs/auth-pages-desktop-layout.md */
+@media (min-width: 860px) {
+  .auth-wrap { padding: 32px 24px; box-sizing: border-box; }
+  .auth-box { max-width: 540px; padding: 48px; }
+  .auth-box h1 { font-size: 26px; }
+  .auth-box.auth-box-split { max-width: 980px; padding: 0; }
+  .auth-split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .auth-aside { grid-column: 1; grid-row: 1; padding: 40px 40px 40px 44px; }
+  /* the form starts level with the headline, not centred in a tall card, so it is in view on a 820px window */
+  .auth-main { grid-column: 2; grid-row: 1; padding: 128px 44px 40px 40px; border-left: 1px solid var(--border); }
+  .auth-aside .auth-brand { flex-direction: row; align-items: center; gap: 12px; margin: 0 0 28px; }
+  .auth-aside .auth-hill { width: 56px; }
+  .auth-aside .subtitle { margin-bottom: 22px; }
+  /* the four steps read as a list down the left column, every label shown */
+  .auth-aside .wiz-steps { flex-direction: column; align-items: flex-start; gap: 0; margin: 0 0 18px; container-type: normal; }
+  .auth-aside .wiz-steps .wiz-step .wiz-label { display: inline; font-size: 14px; }
+  .auth-aside .wiz-steps .wiz-sep { width: 1.5px; height: 8px; margin-left: 12px; }
+}
 
 /* wiki diff */
 .diff-add { background: #D0EAD8; }

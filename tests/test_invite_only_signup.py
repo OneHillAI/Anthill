@@ -633,6 +633,7 @@ def test_the_web_command_records_the_bind_address(monkeypatch, tmp_path):
 
 
 def test_the_desktop_entry_point_records_loopback(monkeypatch, tmp_path):
+    import os
     import sys
 
     from anthill import desktop
@@ -645,7 +646,19 @@ def test_the_desktop_entry_point_records_loopback(monkeypatch, tmp_path):
     monkeypatch.setattr(desktop, "configure_env", lambda: tmp_path)
     monkeypatch.setattr(desktop, "_ensure_engine_async", lambda: None)
     monkeypatch.setattr(desktop, "_exit_when_orphaned", lambda: None)
-    seen = _capture_run(monkeypatch)
+    # The desktop builds a uvicorn Server (so it can print PORT= once start-up is done) instead of calling
+    # uvicorn.run: record the same facts at Server.run, and mark the fake server as started.
+    import uvicorn
+
+    seen = {}
+
+    def fake_run(self, *args, **kwargs):
+        seen["host_env"] = os.environ.get("ANTHILL_HOST")
+        seen["host_arg"] = self.config.host
+        seen["local_only"] = os.environ.get("ANTHILL_LOCAL_ONLY")
+        self.started = True
+
+    monkeypatch.setattr(uvicorn.Server, "run", fake_run)
     desktop.main()
     assert seen["host_env"] == seen["host_arg"] == "127.0.0.1"
     assert seen["local_only"] == "1"  # the desktop app is someone's own machine

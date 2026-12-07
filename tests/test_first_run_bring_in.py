@@ -33,9 +33,9 @@ def _client(*, host="127.0.0.1", client=("127.0.0.1", 50000)):
     return TestClient(app_mod.app, base_url=f"http://{host}:8000", client=client)
 
 
-@pytest.fixture
-def home(tmp_path, monkeypatch) -> Path:
-    h = tmp_path / "App Support" / "Anthill"
+def install_home(tmp_path: Path, monkeypatch, name: str = "Anthill") -> Path:
+    """A fresh install whose data folder is ``<tmp>/App Support/<name>``, as the app names it per channel."""
+    h = tmp_path / "App Support" / name
     h.mkdir(parents=True)
     for var, rel in {
         "ANTHILL_HOME": "",
@@ -61,11 +61,20 @@ def home(tmp_path, monkeypatch) -> Path:
     db_mod.create_tables(eng)
     app_mod._engine = eng
     app_mod._SessionFactory = sessionmaker(bind=eng, autoflush=False, autocommit=False)
-    yield h
+    return h
+
+
+def dispose_install() -> None:
     if app_mod._engine is not None:
         app_mod._engine.dispose()
     app_mod._engine = None
     app_mod._SessionFactory = None
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch) -> Path:
+    yield install_home(tmp_path, monkeypatch)
+    dispose_install()
 
 
 def _old_project(root: Path, *, env: str | None, dispose=True) -> Path:
@@ -146,7 +155,7 @@ def test_first_run_page_offers_bringing_in_and_names_the_data_folder(home):
 
 def test_login_on_an_empty_install_still_goes_to_setup(home):
     r = _client().get("/login", follow_redirects=False)
-    assert r.status_code == 302 and r.headers["location"] == "/setup"
+    assert r.status_code == 302 and r.headers["location"] == "/setup?reason=no_account"
 
 
 def test_no_bring_in_section_for_a_shared_server_or_a_remote_visitor(home, monkeypatch):

@@ -21,6 +21,11 @@ FILE_GB = {
     "granite4.2:8b": 5.3,
     "nemotron-3-nano:4b": 2.8,
     "phi4:14b": 9.1,
+    # the four regional rows added in #390 (file sizes from the engine after a real pull on 0.40.16)
+    "ministral-3:8b-instruct-2512-q4_K_M": 6.0,
+    "SpeakLeash/bielik-11b-v3.1-instruct:Q4_K_M": 6.7,
+    "sailor2:8b-chat-q4_K_M": 5.2,
+    "aisingapore/Gemma-SEA-LION-v4.5-E2B-IT:q4_k_m": 4.4,
 }
 
 
@@ -33,7 +38,7 @@ def _plain(r):
     return (r.get("replaces") or [r["ollama_tag"]])[0]
 
 
-def test_the_13_rows_have_the_rule_and_nothing_else_has_a_need():
+def test_the_rows_up_to_10_gb_have_the_rule_and_nothing_else_has_a_need():
     got = {_plain(r): r.get("need_gb") for r in _rows() if "need_gb" in r}
     assert set(got) == set(FILE_GB)
     for tag, file_gb in FILE_GB.items():

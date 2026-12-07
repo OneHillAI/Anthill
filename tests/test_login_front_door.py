@@ -1,7 +1,7 @@
 """The auth front door.
 
 A freshly-downloaded app must not dead-end, and it must not show two welcomes. On first run
-(no account yet) /login sends the user straight to /setup - a single welcome that offers a solo
+(no account yet) /login sends the user straight to /setup (with a notice) - a single welcome that offers a solo
 account or an organization - rather than a redundant "set up your organization" screen. Once an
 account exists, /login is the normal sign-in.
 """
@@ -28,17 +28,19 @@ def _client(tmp_path, monkeypatch):
 
 def test_login_redirects_to_setup_on_fresh_install(tmp_path, monkeypatch):
     # No account yet: /login must not render a second "set up your organization" welcome -
-    # it sends the user to the single /setup front door.
+    # it sends the user to the single /setup front door. The fixed reason flag tells that page why
+    # (docs/specs/first-run-sign-in-link.md), so "Sign in" there is not a click that seems to do nothing.
     client = _client(tmp_path, monkeypatch)
     r = client.get("/login", follow_redirects=False)
     assert r.status_code == 302
-    assert r.headers["location"] == "/setup"
-    assert 'href="/login"' in client.get("/login").text  # the single welcome still offers "Sign in"
+    assert r.headers["location"] == "/setup?reason=no_account"
+    assert "There is no account on this Mac yet." in client.get(r.headers["location"]).text
 
 
 def test_setup_is_the_single_first_run_welcome_personal_no_org(tmp_path, monkeypatch):
     # The one first-run screen creates a PERSONAL account with no organization setup required
-    # (docs/specs/signup-no-org.md). It always offers "Sign in" and "Forgot your password?", so nobody is stuck on "Get started".
+    # (docs/specs/signup-no-org.md). It always offers "Sign in" and "Forgot your password?", so nobody is
+    # stuck on "Get started"; on a first run they come back here with a notice that there is no account yet.
     client = _client(tmp_path, monkeypatch)
     r = client.get("/setup")
     assert r.status_code == 200
