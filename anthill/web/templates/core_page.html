@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Your core page{% endblock %}
+{% block page_title %}Knowledge{% endblock %}
+{% block content %}
+{% include "_knowledge_tabs.html" %}
+
+<form method="post" action="/core-page" class="card" style="max-width:780px" id="core-page-form">
+  <h2 style="font-size:17px;margin:0 0 4px">Your core page</h2>
+  <p class="text-sm text-muted" style="margin:0 0 12px">What your AI always knows about you. It is private: only you read it, and only in your own chats and agent mode. It is kept short so it can go into every answer.</p>
+  <input type="hidden" name="base_hash" value="{{ base_hash }}">
+
+  {% if saved %}<div class="alert alert-ok text-sm" role="status" id="core-page-saved" style="margin:0 0 10px">Saved.{% if has_history %} The earlier version is kept in <a href="/wiki/page/core-page/history?scope=personal">History</a>.{% endif %}</div>{% endif %}
+  {% if error and conflict %}<div class="alert alert-warn text-sm" role="alert" id="core-page-conflict" style="margin:0 0 10px">{{ error }}<br><a href="/core-page" target="_blank" rel="noopener">See your core page as it is now</a>{% if has_history %} &middot; <a href="/wiki/page/core-page/history?scope=personal" target="_blank" rel="noopener">Earlier versions</a>{% endif %} <span class="text-muted">(both open in a new tab, so your text stays here)</span></div>
+  {% elif error %}<div class="alert alert-warn text-sm" role="alert" id="core-page-error" style="margin:0 0 10px">{{ error }} Your text is still in the boxes.</div>{% endif %}
+
+  <label class="text-sm" for="core-profile" style="display:block;font-weight:600;margin:0 0 2px">Profile</label>
+  <p class="text-sm text-muted" style="margin:0 0 4px">Who you are and what you do, in a few lines.</p>
+  <textarea id="core-profile" name="profile" rows="5" style="width:100%">{{ profile }}</textarea>
+
+  <label class="text-sm" for="core-preferences" style="display:block;font-weight:600;margin:14px 0 2px">Preferences</label>
+  <p class="text-sm text-muted" style="margin:0 0 4px">How you want your AI to answer, one line each. Lines you add with "Remember this" land here.</p>
+  <textarea id="core-preferences" name="preferences" rows="10" style="width:100%">{{ preferences }}</textarea>
+
+  <p class="text-sm text-muted" id="core-room" style="margin:8px 0 0" data-cap="{{ cap }}" data-overhead="{{ overhead }}"></p>
+  <p style="margin:12px 0 0"><button class="btn btn-primary" type="submit" id="core-save">{% if conflict %}Save anyway{% else %}Save{% endif %}</button>
+    {% if has_history %}<a class="text-sm" href="/wiki/page/core-page/history?scope=personal" style="margin-left:10px">History</a>{% endif %}</p>
+</form>
+<script>
+(function () {
+  var room = document.getElementById('core-room');
+  var a = document.getElementById('core-profile'), b = document.getElementById('core-preferences');
+  var cap = +room.dataset.cap, over = +room.dataset.overhead;
+  function show() {
+    var left = cap - over - a.value.trim().length - b.value.trim().length;
+    room.textContent = left >= 0 ? 'About ' + left.toLocaleString() + ' characters left.' : 'About ' + (-left).toLocaleString() + ' characters too many: please cut some before saving.';
+    room.style.color = left >= 0 ? '' : 'var(--danger, #b3261e)';
+  }
+  a.addEventListener('input', show); b.addEventListener('input', show); show();
+})();
+</script>
+{% endblock %}

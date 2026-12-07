@@ -6023,7 +6023,7 @@ def dashboard(request: Request, user: dict = Depends(_require_user)):
     if solo:
         try:
             _ws = workspace_for("personal", user_id=int(user["sub"]))
-            wiki_pages_list = _ws.pages() if _ws.exists() else []
+            wiki_pages_list = _knowledge_pages(_ws) if _ws.exists() else []
         except Exception:
             wiki_pages_list = []
         mem_count = (
@@ -6862,7 +6862,7 @@ def personalize_get(request: Request, user: dict = Depends(_require_user)):
     # Settings summary bits (mockup): personal wiki entry count + on-disk model storage (best-effort).
     try:
         _ws = workspace_for("personal", user_id=int(user["sub"]))
-        wiki_count = len(_ws.pages()) if _ws.exists() else 0
+        wiki_count = len(_knowledge_pages(_ws)) if _ws.exists() else 0
     except Exception:
         wiki_count = 0
     integrations_connected = (
@@ -15414,6 +15414,112 @@ async def snippet_save(
         "wiki_applied": wiki_applied,
         "wiki_slug": slug,
     }
+
+
+def _knowledge_pages(ws) -> list:
+    """The pages of a wiki that are knowledge: all but the core page, which is guidance for its owner (docs/specs/core-page-screen.md)."""
+    from ..wiki import core_page
+
+    return [p for p in ws.pages() if not core_page.is_core_page(p)]
+
+
+def _core_screen(
+    request,
+    user,
+    *,
+    profile,
+    preferences,
+    base_hash,
+    error="",
+    conflict=False,
+    saved=False,
+    status=200,
+):
+    from ..wiki import core_page, page_store
+
+    ws = _core_remember_ws(user)
+    return templates.TemplateResponse(
+        request,
+        "core_page.html",
+        {
+            "request": request,
+            "user": user,
+            "org": _require_org(_db(), user),
+            "profile": profile,
+            "preferences": preferences,
+            "base_hash": base_hash,
+            "error": error,
+            "conflict": conflict,
+            "saved": saved,
+            "cap": core_page.CAP_CHARS,
+            "overhead": len(core_page.compose("", "")),
+            "has_history": bool(page_store.versions(ws, core_page.SLUG)),
+        },
+        status_code=status,
+    )
+
+
+@app.get("/core-page", response_class=HTMLResponse)
+def core_page_screen(request: Request, saved: str = "", user: dict = Depends(_require_user)):
+    """The core page as its own screen: what Anthill always knows about the signed-in person, private and kept short."""
+    from ..wiki import core_page
+
+    ws = _core_remember_ws(user)
+    me = _db().get(User, int(user["sub"]))
+    _profile, preferences = core_page.read(ws)
+    return _core_screen(
+        request,
+        user,
+        profile=_profile_for_form(user, me),
+        preferences=preferences,
+        base_hash=core_page.base_hash(ws),
+        saved=saved == "1",
+    )
+
+
+@app.post("/core-page", response_class=HTMLResponse)
+async def core_page_screen_save(
+    request: Request,
+    profile: str = Form(""),
+    preferences: str = Form(""),
+    base_hash: str = Form(""),
+    user: dict = Depends(_require_user),
+):
+    """Save the two parts as the person's own edit. Over the cap or from an out-of-date copy, nothing is written and the person's
+    text stays in the boxes."""
+    from ..wiki import core_page
+    from ..wiki.page_store import StaleSave
+
+    ws = _core_remember_ws(user)
+    try:
+        ws.write_page(
+            core_page.SLUG,
+            core_page.compose(profile, preferences),
+            by_person=True,
+            base_hash=(base_hash or None) if core_page.exists(ws) else None,
+        )
+    except core_page.TooLong as exc:
+        return _core_screen(
+            request,
+            user,
+            profile=profile,
+            preferences=preferences,
+            base_hash=base_hash,
+            error=str(exc),
+            status=400,
+        )
+    except StaleSave as exc:
+        return _core_screen(
+            request,
+            user,
+            profile=profile,
+            preferences=preferences,
+            base_hash=core_page.base_hash(ws),
+            error=_stale_message(exc),
+            conflict=True,
+            status=409,
+        )
+    return RedirectResponse("/core-page?saved=1", status_code=303)
 
 
 def _core_remember_ws(user: dict):
