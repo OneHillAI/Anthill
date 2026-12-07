@@ -289,3 +289,35 @@ def test_renovate_reuses_bounded_text_reduction(tmp_path):
 
     assert len(backend.messages) > 2
     assert all(len(call[-1].content) < 15_000 for call in backend.messages)
+
+
+def test_provenance_search_is_linear_on_hostile_text():
+    # #398: a body made of "<!--anthill:model=!" repeated took quadratic time (1.6 s at 80,000 characters
+    # with the old pattern, minutes at 200,000). The check is the time, with a wide margin for a slow runner.
+    import time
+
+    hostile = "<!--anthill:model=!" * 10_500  # about 200,000 characters
+    start = time.perf_counter()
+    assert PROVENANCE_RE.search(hostile) is None
+    assert PROVENANCE_RE.sub("", hostile) == hostile
+    assert read_provenance(hostile) is None
+    assert time.perf_counter() - start < 2.0
+
+
+def test_provenance_tag_with_every_field_still_reads_back():
+    out = tag_page(
+        "# T\n\nBody.",
+        "qwen3:8b",
+        on="2026-06-02",
+        source="My report (final) <v2>.pdf",
+        pipeline_model="llama3.1:8b",
+    )
+    assert read_provenance(out) == {
+        "model": "qwen3:8b",
+        "date": "2026-06-02",
+        "pipeline_model": "llama3.1:8b",
+        "source": "My report (final) <v2>.pdf",
+    }
+    assert (
+        "<v2>" not in out
+    )  # the source is percent-encoded, so the tag never holds a "<" of its own
