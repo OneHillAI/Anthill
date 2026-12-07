@@ -12,7 +12,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
      pillar:feature line above is a repo-required exception (see .github/workflows/pr-validation.yml).
      Preview: build_changelog.py --draft -->
 
-## [1.2.0] - 2026-12-02
+## [1.2.0] - 2026-12-07
 
 Anthill 1.2.0 makes your own documents, and what Anthill is told about them, visible and correctable. It keeps the text it reads out of each upload, and answers can now use the words of your documents and not only the AI's summary. One Library lists every page and document, each with a page of its own: you can correct a page, see its earlier versions and restore one, and remove a document or a page and get it back for 30 days. Every answer shows what it was given; pages and documents without a record, or still waiting for your decision, are no longer used in answers; and your profile now lives on a private core page. A Solo account is strictly separate from an Org account. On a Mac the encryption key now lives in the Keychain and backups are one passphrase-protected file, and the built-in AI engine on Mac moves to a newer version. The model list names the exact build each model downloads and sizes small models by a measured rule, so a small Mac downloads one model on first run instead of three, and the picker gains four regional models and a sort by region. The first-run pages now look like one product, the Welcome screen finds an earlier Anthill on your Mac and offers to bring your account in, the desktop app no longer fails to start when Ollama is already running, and a backend that cannot start now says so at once, with its cause.
 
@@ -26,6 +26,7 @@ Anthill 1.2.0 makes your own documents, and what Anthill is told about them, vis
 - **Anthill now keeps the text it reads out of a document, and lets you open it.** When you upload a PDF, Word, PowerPoint, Excel or HTML file, the text Anthill extracted from it, which is what your AI is given to write the page from, is now kept beside the original. In the Library each such file has a "text read from it" link, and the page says you can open the text Anthill read from it, so you can check what the AI actually saw. Nothing is kept for notes (the file already is the text) or for scans and images, where no text could be read. Searching this text will follow. Documents uploaded before this update have no text kept until they are uploaded again.
 - **See a page's earlier versions and restore one.** A page that has been changed now has a History link. It lists the page as it is now and each earlier version with its day and who wrote it; opening a version shows its text, and "Restore this version" makes it the page again as a new version, so nothing is erased. When a save from the edit screen is refused because the page changed, the screen keeps your text and links to the page as it is now and to its history.
 - **Four regional models are added to the model picker.** Ministral 3 8B (Europe), Bielik 11B v3.1 (Polish), Sailor2 8B (Southeast Asian languages including Khmer, Lao and Javanese) and Gemma-SEA-LION v4.5 E2B (Singapore) can now be chosen, grouped under their region. Each was pulled and tested on the bundled engine. None has a score yet. A model from a lab that does not say where it is based appears under Other.
+- **Your core page now has its own screen.** Under Knowledge, "Core page" shows what your AI always knows about you, your profile and your preferences, as two boxes you can edit, with the room left. It says it is private (only you, in your own chats and agent mode) and kept short. Saving keeps the earlier version, and a save that would go over the limit or overwrite a change you have not seen is stopped with your text kept. The Library labels it as private and no longer lets you remove it there, and it is no longer counted as a wiki entry on the dashboard.
 
 ### Changed
 
@@ -142,6 +143,7 @@ Anthill 1.2.0 makes your own documents, and what Anthill is told about them, vis
 - **An upload now leaves a record, and a failure says what to do.** Under **Add a document**, **Recent uploads** lists your last ten uploads to that wiki, newest first, each with its status in plain words (Reading, Added, Waiting for your review, Held for your decision, Waiting for the model to finish downloading, Timed out, Couldn't read, or Interrupted), the page link, and which model read it (or "filed as written"). It is still there after you leave the page, and a document that waited for the model to download turns into Added or Couldn't read by itself. Only you see your own list. A scanned PDF or a picture with a text-only model no longer says "Couldn't reach your AI": it says the PDF is page images, that your AI reads text only, and to add an image-reading model in Settings > Model or upload a text version. "Couldn't reach your AI" is kept for a real connection failure. The too-large, over-the-limit and try-again PDF messages now say what to click, what the limits are (200 pages, 25 MB, 10 minutes) and to split the file or try again.
 - **The Welcome screen now finds your earlier Anthill on this Mac.** If you opened Anthill Beta (or the release app) and your account was in the other one, the Welcome screen asked you to set up again, and "Already have an account? Sign in" went back to the same page. Now the screen looks beside its own data folder, and when the other app has an account it says so and offers one button to bring it in (your account, wiki and files; the other app is left as it is). When there is no earlier copy, the dead "Sign in" link is replaced by a plain "No account was found on this Mac yet."
 - **An Ollama on another machine is now reported as remote and protected like any remote endpoint.** The local-or-remote badge, the audit log and the escalation offers used to treat every Ollama as local, whatever address it was set to, and its text was sent as written. Now only this machine (localhost, loopback, or the Docker host name) counts as local. For an Ollama on a LAN box or another address, the text is redacted before it is sent, images are not sent, the reply is restored, and the answer shows the remote badge. A setup that reaches Ollama through a Docker container name now reads as remote too, and image questions through a remote Ollama are refused with a note.
+- The page provenance tag is now found in linear time, so a page of hostile text can no longer make a search slow.
 
 ### Security
 
@@ -155,8 +157,8 @@ Anthill 1.2.0 makes your own documents, and what Anthill is told about them, vis
 Thanks to everyone who shipped this release - the humans directing the work and,
 disclosed alongside them, the agents that did it:
 
-- **awchristoph** (147 changes), directing Claude Sonnet 5.5 (Claude Code), Claude Sonnet 5.5
-- **welsbach** (1 change), directing ux-session
+- **welsbach** (2 changes), directing ux-session
+- **awchristoph** (149 changes), directing Claude Sonnet 5.5 (Claude Code), Claude Sonnet 5.5
 - **ramedey** (9 changes), directing Antigravity
 
 ## [1.1.1] - 2026-10-28
