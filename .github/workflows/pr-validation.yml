@@ -348,6 +348,18 @@ jobs:
               n = name.lower()
               return any(n.startswith(p) for p in EXCLUDED_PKG_PREFIXES)
 
+          # Known-but-unclassified: normalized package name -> its actual, reviewed license. The same list as the
+          # "Check for UNKNOWN licenses" step in security-audit.yml (issue #489); keep the two in step. A package
+          # here ships no license classifier and, on some pip-licenses versions, no license text that is read, so
+          # it reports UNKNOWN even though its license is known. A package NOT here, with neither metadata nor a
+          # readable license file, still blocks.
+          ALLOWLIST = {
+              # Astral's protobuf models, pulled in by `sigstore` (model-catalog verification). The repo LICENSE
+              # is MIT (github.com/astral-sh/sigstore-models/blob/main/LICENSE, "Copyright (c) 2025 Astral").
+              "sigstore-models": "MIT",
+          }
+          norm = lambda n: n.strip().lower().replace("_", "-")
+
           def is_compatible(lic):
               key = lic.lower()
               return any(p in key for p in COMPATIBLE_PATTERNS)
@@ -392,7 +404,10 @@ jobs:
                       lic, source = recovered, "bundled LICENSE file"
                       print(f"::notice::{name}=={p['Version']} declares no license in its metadata; "
                             f"read '{lic}' from its {source}.")
-              if lic == "UNKNOWN":
+              if lic == "UNKNOWN" and norm(name) in ALLOWLIST:
+                  print(f"::notice::{name}=={p['Version']} has no license classifier; allowlisted as "
+                        f"{ALLOWLIST[norm(name)]}.")
+              elif lic == "UNKNOWN":
                   unknown.append((name, p["Version"]))
               elif not is_compatible(lic):
                   flagged.append((name, p["Version"], lic))
