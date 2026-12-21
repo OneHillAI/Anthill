@@ -7,22 +7,22 @@
 # is kept for a week. When the list is empty, remove `continue-on-error` from the test step and Windows becomes a gate.
 # Until then a run with failing tests still ends green and notifies nobody: the result is read from the job summary.
 #
-# It runs on a schedule (nightly), by hand, and on a pull request only when that pull request changes this file or the
-# summary script (so the change that adds or edits it proves it runs). It does not run on every pull request: a Windows
-# runner is slow and the suite is long.
+# It runs by hand, and on a pull request only when that pull request changes this file or the summary script (so the
+# change that adds or edits it proves it runs). It does not run on every pull request: a Windows runner is slow and the
+# suite is long. It no longer runs nightly: Windows support is built but not implemented yet, so every night ended with
+# the same failing list and a red run on main that nobody acts on. Start it by hand when Windows work resumes, and
+# bring the schedule back with that work.
 name: Windows full suite
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "23 3 * * *"
   pull_request:
     branches: [main]
     paths:
       - ".github/workflows/windows-full-suite.yml"
       - "scripts/windows_suite_summary.py"
 
-# The event is in the group, so a run started by hand never cancels the nightly one (or the other way round); a newer
+# The event is in the group, so a run started by hand never cancels a pull request run (or the other way round); a newer
 # push to the same pull request still replaces the older run.
 concurrency:
   group: windows-full-suite-${{ github.event_name }}-${{ github.ref }}

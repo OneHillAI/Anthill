@@ -312,7 +312,10 @@ jobs:
           # wheels) has hit PyPI read-timeouts on a congested runner on consecutive unrelated PRs
           # (#6, #7) - pip's 15s default read timeout is too tight for a large download under any
           # network pressure. The job's own timeout-minutes is the backstop if a hang recurs anyway.
-          /tmp/lic-venv/bin/pip install -q --retries 5 --timeout 60 -e ".[ci]" pip-licenses
+          # pip-licenses is pinned: 6.0.x (December 2026) crashes on --with-license-file with
+          # KeyError: 'license_file' before it checks anything. The script below reads only the
+          # License and LicenseText fields, which 5.5.5 provides.
+          /tmp/lic-venv/bin/pip install -q --retries 5 --timeout 60 -e ".[ci]" "pip-licenses==5.5.5"
           /tmp/lic-venv/bin/pip-licenses --format=json --with-license-file --output-file=licenses.json
           python3 - <<'PYEOF'
           import json, sys
