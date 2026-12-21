@@ -158,8 +158,8 @@ def test_a_warn_finding_in_another_lens_keeps_the_failure_even_with_an_ok_verdic
     assert _live(tmp_path, "request-changes", *lenses) == REVIEW_FAILS
 
 
-@pytest.mark.parametrize("where", ["code", "spec", "quality"])
-def test_a_block_finding_in_any_lens_keeps_the_failure(tmp_path, where):
+@pytest.mark.parametrize("where", ["code", "spec"])
+def test_a_block_finding_in_code_or_spec_keeps_the_failure(tmp_path, where):
     lenses = [
         _lens("code"),
         _lens("security"),
@@ -168,6 +168,21 @@ def test_a_block_finding_in_any_lens_keeps_the_failure(tmp_path, where):
     ]
     lenses = [_lens(where, "request-changes", "block") if x["lens"] == where else x for x in lenses]
     assert _live(tmp_path, "request-changes", *lenses) == REVIEW_FAILS
+
+
+def test_a_block_finding_from_the_adversarial_pass_alone_stays_design_only(tmp_path):
+    # The quality prompt allows `block` for a "net-negative change"; on #364 and #400 the skeptic pass used it while
+    # code, security and spec were ok, and the status went red. Its block is the design objection itself.
+    lenses = [
+        _lens("code"),
+        _lens("security"),
+        _lens("spec"),
+        _lens("quality", "request-changes", "block"),
+    ]
+    assert _live(tmp_path, "request-changes", *lenses) == {
+        "state": "success",
+        "description": DESIGN_ONLY,
+    }
 
 
 def test_a_security_block_keeps_its_own_failure_line_even_when_the_rest_is_design_only(tmp_path):
