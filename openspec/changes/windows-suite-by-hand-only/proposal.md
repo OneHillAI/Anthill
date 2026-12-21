@@ -18,6 +18,10 @@ needs `main` to be green so that a red run means something.
 - `docs/specs/windows-support.md`: says the suite runs by hand only, why, and that the schedule comes back when Windows
   work resumes.
 
+Also in this change, because without it no code PR can pass: `.github/workflows/pr-validation.yml` pins
+`pip-licenses==5.5.5`. Its unpinned 6.0.x release (December 2026) crashes the license check with
+`KeyError: 'license_file'` before checking anything.
+
 ## Impact
 
 - No product change. No change to Windows CI (`windows-ci.yml`), which still runs on every pull request.
