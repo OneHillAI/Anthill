@@ -1,0 +1,65 @@
+# ASDD - issue triage (ANALYSIS half). Spec: .github/asdd/agents/triage.md (from OneHillAI/ASDD).
+#
+# SECURITY-CRITICAL. This workflow ingests UNTRUSTED issue content. Its only job is to choose labels from the
+# `triage_labels` allow-list in .asdd.yml and emit a triage artifact. It runs with a READ-ONLY token, holds
+# no write scope, and posts nothing. Labels and the fixed notes are applied by asdd-triage-publish.yml,
+# which never reads the issue text.
+#
+#   - Issue text is written to files and handed to the runtime as fenced DATA, never put in a command.
+#   - The only secret here is the model API key (STANDARD 3.2); the runtime returns data, never commands.
+
+name: ASDD triage
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asdd-triage-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  triage:
+    # Bots file their own issues already labelled (the dev agent, Dependabot); triage the people.
+    if: github.event.issue.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the default branch (trusted config + scripts only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Collect the issue as data files (untrusted, never executed)
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          ISSUE_ASSOCIATION: ${{ github.event.issue.author_association }}
+        run: |
+          set -euo pipefail
+          mkdir -p .asdd-work
+          printf '%s' "$ISSUE_TITLE"       > .asdd-work/title.txt
+          printf '%s' "$ISSUE_BODY"        > .asdd-work/body.md
+          printf '%s' "$ISSUE_AUTHOR"      > .asdd-work/author.txt
+          printf '%s' "$ISSUE_ASSOCIATION" > .asdd-work/association.txt
+          echo "issue_number=$ISSUE_NUMBER" > .asdd-work/meta.env
+
+      - name: Run triage (read-only, output is data)
+        env:
+          ASDD_RUNTIME_TOKEN: ${{ secrets.ASDD_RUNTIME_TOKEN }}
+          ASDD_MODEL_URL: ${{ vars.ASDD_MODEL_URL }}
+          ASDD_MODEL: ${{ vars.ASDD_MODEL }}
+        run: bash .github/asdd/run-triage.sh .asdd-work triage.json
+
+      - name: Upload the triage artifact (consumed by the publish workflow)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: asdd-triage
+          path: triage.json
+          if-no-files-found: error
+          retention-days: 7
