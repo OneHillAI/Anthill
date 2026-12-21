@@ -1,0 +1,54 @@
+# ASDD - issue triage (PUBLISH half).
+#
+# SECURITY-CRITICAL. This workflow holds the only write scope in triage. It runs after asdd-triage.yml via
+# workflow_run, never reads the issue text, and consumes only the triage artifact as DATA. Every action goes
+# through the policy decision point; labels are cut down to the allow-list again; the only comments are
+# fixed texts (a security routing note or a first-issue welcome), disclosed as automated. It never closes,
+# assigns or prioritises.
+
+name: ASDD triage (publish)
+
+on:
+  workflow_run:
+    workflows: ["ASDD triage"]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the default branch (trusted scripts only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Download the triage artifact (data, not instructions)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: asdd-triage
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifact
+
+      - name: Policy decision point - authorise labelling
+        env:
+          ASDD_PHASE: advisory
+        run: bash .github/asdd/policy-check.sh triage-label artifact/triage.json
+
+      - name: Policy decision point - authorise the fixed note
+        env:
+          ASDD_PHASE: advisory
+        run: bash .github/asdd/policy-check.sh welcome artifact/triage.json
+
+      - name: Apply labels and the fixed note
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: bash .github/asdd/apply-triage.sh artifact/triage.json

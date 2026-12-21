@@ -33,8 +33,10 @@ esac
 # Fail CLOSED if jq is unavailable: without it the PDP cannot validate the artifact's schema or
 # enforce the rate limit, so authorizing the action would be trusting an unchecked artifact.
 command -v jq >/dev/null 2>&1 || deny "jq unavailable: cannot validate the review artifact"
-jq -e '.schema and .pr_number' "$REVIEW" >/dev/null 2>&1 || deny "review artifact failed schema sanity check"
-n="$(jq -r '([.recommendation] + ((.lenses // []) | map(select(.verdict=="request-changes")))) | length' "$REVIEW" 2>/dev/null || echo 1)"
+jq -e '.schema and (.pr_number or .issue_number)' "$REVIEW" >/dev/null 2>&1 || deny "review artifact failed schema sanity check"
+# A triage artifact (asdd/triage/v0.1) acts once per label plus at most one fixed note.
+n="$(jq -r 'if .schema == "asdd/triage/v0.1" then ((.labels // []) | length) + 1
+            else ([.recommendation] + ((.lenses // []) | map(select(.verdict=="request-changes")))) | length end' "$REVIEW" 2>/dev/null || echo 1)"
 [ "${n:-1}" -le "$MAX_ACTIONS_PER_RUN" ] || deny "rate limit: $n actions > $MAX_ACTIONS_PER_RUN per run"
 
 allow

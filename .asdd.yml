@@ -122,7 +122,8 @@ lane_labels:
   - "pillar:feature"
   - "chore"
 
-# Allow-listed triage labels for the (future) triage agent (STANDARD 3.3).
+# Allow-listed triage labels for the triage agent (STANDARD 3.3; .github/workflows/asdd-triage.yml). Labels
+# outside this list are dropped twice, in the analysis and in the publish half.
 triage_labels:
   - "bug"
   - "enhancement"

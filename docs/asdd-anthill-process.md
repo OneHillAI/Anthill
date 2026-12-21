@@ -55,6 +55,7 @@ up only once it has been shown doing its job on a real change (ASDD standard, OP
 | Test author | gpt-oss-120b on Infercom | on demand, while a change is built | proposes the missing tests | installed, not yet run on a real change |
 | Documentation | gemma-4-31B-it on Infercom | after every merge to main | proposes the changelog line and untrue doc sentences as paste-ready blocks (it also proposed an impact-log entry until #308) | first real run on PR 67 (2026-10-04): well formed; its one wrong suggestion (a fragment for a release cut) is fixed |
 | Interaction | gemma-4-31B-it on Infercom | on a chat surface | answers from the wiki, routes ideas into intake | not connected |
+| Triage | gemma-4-31B-it on Infercom | when a person opens an issue | adds up to three labels from `triage_labels` in `.asdd.yml`; posts only a fixed security note (route to `SECURITY.md`) or a fixed first-issue welcome, marked as automated; never closes, assigns or prioritises | new; analysis read-only, publish through the policy decision point |
 | Merge-reviewer and impact reviewer | to be set | before a merge | one independent go or no-go note | not installed |
 
 The test author and documentation agent each use a different model family from the developer
@@ -114,6 +115,6 @@ take a commit SHA that must be on `main`.
 
 ## Not done yet
 
-- Merge-reviewer and impact reviewer, and the interaction agent (it needs a chosen surface).
+- Merge-reviewer and impact reviewer (impact adapted to Anthill's public contracts), and the interaction agent (it needs a chosen surface).
 - The test author has not run on a real change.
 - Cut Beta and Promote Beta have never been run on a real release; they have only been tested.
