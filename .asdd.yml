@@ -55,6 +55,20 @@ dev_council:
 # Humans approve and merge. New adopters MUST start advisory (STANDARD 5.3).
 merge_posture: advisory
 
+# Merge reviewer (.github/asdd/agents/review-merge.md, .github/workflows/asdd-merge-review.yml). It returns one
+# verdict per PR: block, human-approve or autonomous-approve, and only ever advises while merge_posture is
+# advisory. The checks it requires before anything but `block` (mirror the main ruleset):
+merge_required_checks:
+  - "lint"
+  - "test (3.10)"
+  - "test (3.11)"
+  - "test (3.12)"
+  - "test (3.13)"
+  - "intake"
+# Change classes that may merge without a human once merge_posture is earned-automerge (STANDARD 5.2-5.4).
+# Empty on purpose: auto-merge is off until it is earned. Protected paths can never be in it.
+auto_merge_class: []
+
 # Max agent actions per workflow run (STANDARD 3.6), enforced by the policy decision point.
 max_actions_per_run: 5
 
