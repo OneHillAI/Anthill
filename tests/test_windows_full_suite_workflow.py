@@ -1,6 +1,7 @@
 """Guards on the Windows full-suite workflow (.github/workflows/windows-full-suite.yml).
 
-It is advisory (it must not turn a pull request red), cheap to leave alone (nightly, by hand, or on a change to itself),
+It is advisory (it must not turn a pull request red), cheap to leave alone (by hand, or on a change to itself; not
+nightly while Windows support is not implemented),
 and pinned the way the other workflows are. A workflow cannot be run by a test, so these pin the properties that matter.
 """
 
@@ -32,14 +33,14 @@ def _steps(wf):
     return wf["jobs"]["suite"]["steps"]
 
 
-def test_it_runs_nightly_by_hand_and_on_a_change_to_itself_only(wf):
+def test_it_runs_by_hand_and_on_a_change_to_itself_only(wf):
     on = _on(wf)
-    assert set(on) == {"workflow_dispatch", "schedule", "pull_request"}  # never on a push to main
+    # Never on a push to main, and not nightly while Windows support is built but not implemented.
+    assert set(on) == {"workflow_dispatch", "pull_request"}
     assert on["pull_request"]["paths"] == [
         ".github/workflows/windows-full-suite.yml",
         "scripts/windows_suite_summary.py",
     ]
-    assert re.fullmatch(r"\d+ \d+ \* \* \*", on["schedule"][0]["cron"])  # once a day
 
 
 def test_it_can_read_the_repository_and_nothing_else(wf, text):
@@ -92,7 +93,7 @@ def test_a_hung_test_ends_the_test_step_not_the_job(wf):
 
 
 def test_runs_of_different_events_never_cancel_each_other(wf):
-    # A run by hand must not cancel the nightly one (or the other way round); a new push to a pull request still
+    # A run by hand must not cancel a pull request run (or the other way round); a new push to a pull request still
     # replaces the older run of that pull request.
     group = wf["concurrency"]["group"]
     assert "${{ github.event_name }}" in group and "${{ github.ref }}" in group
