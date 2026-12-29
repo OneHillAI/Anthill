@@ -505,12 +505,30 @@ def _check_pdf_source_size(path: Path) -> int:
     return source_bytes
 
 
+def _raise_if_outdated_filter_names(exc: BaseException, path: Path) -> None:
+    """pypdf 7 refuses the short filter names (/Fl, /A85 ...) that the PDF format allows only in inline images."""
+    from pypdf.errors import DeprecationError
+
+    cause: BaseException | None = exc
+    while cause is not None:
+        if isinstance(cause, DeprecationError) and "filter name" in str(cause):
+            raise ValueError(
+                f"{path.name} uses an outdated PDF format (short filter names such as /Fl) that "
+                "Anthill cannot read safely. Save it again as a PDF from another app and upload that copy."
+            ) from exc
+        cause = cause.__cause__ or cause.__context__
+
+
 def _inspect_pdf_structure(path: Path) -> _PdfStructure:
     from pypdf import PdfReader
 
-    reader = PdfReader(str(path))
-    pages = reader.pages
-    page_count = len(pages)
+    try:
+        reader = PdfReader(str(path))
+        pages = reader.pages
+        page_count = len(pages)
+    except Exception as exc:
+        _raise_if_outdated_filter_names(exc, path)
+        raise
     if page_count > PDF_HARD_MAX_PAGES:
         raise PdfSafetyLimitExceeded(
             f"PDF has {page_count} pages; the hard safety limit is {PDF_HARD_MAX_PAGES}."
@@ -544,6 +562,7 @@ def _inspect_pdf_structure(path: Path) -> _PdfStructure:
         except PdfSafetyLimitExceeded:
             raise
         except Exception as exc:
+            _raise_if_outdated_filter_names(exc, path)
             raise ValueError(f"Could not safely inspect every image in {path.name}.") from exc
 
     images = _deduplicate_vector_candidates(tuple(candidates.values()))
