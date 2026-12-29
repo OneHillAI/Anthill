@@ -56,7 +56,8 @@ up only once it has been shown doing its job on a real change (ASDD standard, OP
 | Documentation | gemma-4-31B-it on Infercom | after every merge to main | proposes the changelog line and untrue doc sentences as paste-ready blocks (it also proposed an impact-log entry until #308) | first real run on PR 67 (2026-10-04): well formed; its one wrong suggestion (a fragment for a release cut) is fixed |
 | Interaction | gemma-4-31B-it on Infercom | on a chat surface | answers from the wiki, routes ideas into intake | not connected |
 | Triage | gemma-4-31B-it on Infercom | when a person opens an issue | adds up to three labels from `triage_labels` in `.asdd.yml`; posts only a fixed security note (route to `SECURITY.md`) or a fixed first-issue welcome, marked as automated; never closes, assigns or prioritises | new; analysis read-only, publish through the policy decision point |
-| Merge-reviewer and impact reviewer | to be set | before a merge | one independent go or no-go note | not installed |
+| Merge reviewer | gemma-4-31B-it on Infercom (differs from the developer and the test author) | after CI, intake or the review finishes on a PR | one verdict, `block`, `human-approve` or `autonomous-approve`, as the `asdd/merge-review` status and one comment it keeps current; a fixed floor decides first (a missing or failed required check, a security block or a review that did not run live is `block`; a protected path is always `human-approve`) and the model may only make it stricter | new; advisory while `merge_posture` is advisory, so never `autonomous-approve` |
+| Impact reviewer | to be set | on every PR | whether a change alters a public contract (the OKGF format, the API, `.asdd.yml`, `AGENTS.md`) and says so | not installed |
 
 The test author and documentation agent each use a different model family from the developer
 where the roster allows, and the reviewer differs from the test author. The roster is in `.asdd.yml`
@@ -115,6 +116,6 @@ take a commit SHA that must be on `main`.
 
 ## Not done yet
 
-- Merge-reviewer and impact reviewer (impact adapted to Anthill's public contracts), and the interaction agent (it needs a chosen surface).
+- The impact reviewer (adapted to Anthill's public contracts), and the interaction agent (it needs a chosen surface).
 - The test author has not run on a real change.
 - Cut Beta and Promote Beta have never been run on a real release; they have only been tested.
