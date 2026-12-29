@@ -1,0 +1,118 @@
+# ASDD - merge reviewer (.github/asdd/agents/review-merge.md, from OneHillAI/ASDD). Advisory.
+#
+# After CI, intake or the review finishes on a pull request, it collects the EVIDENCE for that PR (changed
+# paths, check results, statuses) with a read-only token and returns one verdict: block, human-approve or
+# autonomous-approve. It never reads or runs PR code, never merges or approves. While merge_posture is
+# advisory every verdict is a recommendation; protected paths are always human-approve.
+#
+#   - evidence job: read-only token + the model key only (STANDARD 3.2); evidence is data, fenced for the model.
+#   - publish job: the only write scope (a commit status and one comment), reads only the verdict artifact,
+#     every action through the policy decision point (3.4, 3.5).
+
+name: ASDD merge review
+
+on:
+  workflow_run:
+    workflows: ["CI", "ASDD intake", "ASDD review (publish)"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asdd-merge-review-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
+
+jobs:
+  evidence:
+    if: github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
+    outputs:
+      found: ${{ steps.collect.outputs.found }}
+    steps:
+      - name: Check out the default branch (trusted config + scripts only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Collect the evidence (read-only; data, never executed)
+        id: collect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # The open PR whose head is this commit; a commit that is no longer a PR head is skipped.
+          pr="$(gh api "repos/$REPO/commits/$HEAD_SHA/pulls" --jq '[.[] | select(.state=="open" and .head.sha==env.HEAD_SHA)][0].number // empty')"
+          if [ -z "$pr" ]; then echo "found=false" >> "$GITHUB_OUTPUT"; echo "no open PR at $HEAD_SHA"; exit 0; fi
+          gh api "repos/$REPO/pulls/$pr/files?per_page=100" --paginate --jq '.[].filename' > paths.txt
+          gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" --paginate \
+            --jq '.check_runs[] | {name, status, conclusion}' | jq -s . > checks.json
+          gh api "repos/$REPO/commits/$HEAD_SHA/status" --jq '[.statuses[] | {context, state, description}]' > statuses.json
+          jq -n --argjson n "$pr" --arg h "$HEAD_SHA" --rawfile p paths.txt \
+            --slurpfile c checks.json --slurpfile s statuses.json \
+            '{pr_number:$n, head_sha:$h, paths:($p | split("\n") | map(select(length>0))), checks:$c[0], statuses:$s[0]}' \
+            > evidence.json
+          echo "found=true" >> "$GITHUB_OUTPUT"
+
+      - name: Merge verdict (floor first, the model may only make it stricter)
+        if: steps.collect.outputs.found == 'true'
+        env:
+          ASDD_RUNTIME_TOKEN: ${{ secrets.ASDD_RUNTIME_TOKEN }}
+          ASDD_MODEL_URL: ${{ vars.ASDD_MODEL_URL }}
+          ASDD_MODEL: ${{ vars.ASDD_MODEL }}
+        run: python3 .github/asdd/merge-review.py evidence.json merge.json
+
+      - name: Upload the verdict
+        if: steps.collect.outputs.found == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: asdd-merge-review
+          path: merge.json
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: evidence
+    if: needs.evidence.outputs.found == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Check out the default branch (trusted scripts only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Download the verdict (data, not instructions)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: asdd-merge-review
+          path: artifact
+
+      - name: Policy decision point - authorise the status
+        env:
+          ASDD_PHASE: advisory
+        run: bash .github/asdd/policy-check.sh set-status artifact/merge.json
+
+      - name: Policy decision point - authorise the comment
+        env:
+          ASDD_PHASE: advisory
+        run: bash .github/asdd/policy-check.sh comment artifact/merge.json
+
+      - name: Set asdd/merge-review and update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bash .github/asdd/post-merge-review.sh artifact/merge.json
