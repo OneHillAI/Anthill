@@ -18,11 +18,12 @@ sec_block="$(jq -r '[(.lenses // [])[] | select(.lens=="security") | (.findings 
 rec="$(jq -r '.recommendation // "comment"' "$REVIEW")"
 
 # "Design-only": the adversarial QUALITY lens recommends changes while the code, security and spec lenses are all ok
-# (verdict ok or absent, no warn and no block finding) and no lens has a block finding. The independent skeptic
+# (verdict ok or absent, no warn and no block finding). The quality lens's own findings, a `block` included, are the
+# objection itself: its prompt allows `block` for a "net-negative change", and it uses it. The independent skeptic
 # pass raises a design objection on almost every PR (more code, more abstraction, more edge cases), and the merge
 # of the two model calls lets it fail the whole review. That objection is advice for a human, not a defect: it
 # is shown in the comment and named in the status description, and the state stays success. Anything else a
-# request-changes can come from (a security block, a concern in the code or spec lens, a block finding, or a review
+# request-changes can come from (a security block, a concern or block in the code or spec lens, or a review
 # with no lens detail at all) keeps its failure unchanged. Only a LIVE review can be design-only: a review that
 # did not run live is never softened, and a lens that cannot be read keeps the failure (the `|| echo false`).
 design_only="$(jq -r '
@@ -31,7 +32,7 @@ design_only="$(jq -r '
   | ([$l[] | select(.lens!="quality")
        | select((.verdict // "ok") != "ok"
                 or ([(.findings // [])[] | select(.severity=="warn" or .severity=="block")] | length > 0))] | length == 0) as $others_ok
-  | ([$l[] | (.findings // [])[] | select(.severity=="block")] | length == 0) as $no_block
+  | ([$l[] | select(.lens!="quality") | (.findings // [])[] | select(.severity=="block")] | length == 0) as $no_block
   | ($has_quality and $others_ok and $no_block and ((.mode // "live") == "live"))' "$REVIEW" 2>/dev/null || echo false)"
 
 state="success"; desc="Advisory review complete; a human approves and merges."

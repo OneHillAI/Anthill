@@ -29,7 +29,7 @@ code, security and spec are ok. A human decides.` if, and only if, ALL of these 
 - the review ran live (`mode` is `live` or absent);
 - every lens other than `quality` (code, security, spec, impact or any other) has verdict `ok` (or no verdict)
   and no `warn` or `block` finding;
-- no lens, including `quality`, has a `block` finding;
+- no lens other than `quality` has a `block` finding (amended 2026-12-22, see section 6);
 - there is no security `block` finding.
 
 R2. In every other case a `request-changes` keeps its `failure` state and the description
@@ -55,7 +55,7 @@ R5. `docs/asdd-anthill-process.md` says what fails the status and what does not.
 
 - `tests/test_asdd_honest_status.py` pins: a quality-only `request-changes` is `success` with the design-only
   description; the same with a code, security, spec or impact lens that is not ok, or with a `warn`, is
-  `failure`; a `block` finding anywhere is `failure`; a security block keeps its own failure line;
+  `failure`; a `block` finding in the code or spec lens is `failure`, a `block` from the quality lens alone is design-only; a security block keeps its own failure line;
   `request-changes` with no lenses, or with no `quality` lens, is `failure`; an unreadable lens keeps the
   failure; a non-live review is never softened; a `comment` recommendation, the live no-objection line and the
   non-live descriptions are unchanged. Run against the previous `set-status.sh`, the two quality-only cases
@@ -75,3 +75,15 @@ R5. `docs/asdd-anthill-process.md` says what fails the status and what does not.
 A genuine design problem that only the adversarial lens sees no longer shows as a red status. It is still
 posted as the review comment, and the status description names it. A human who merges without reading the
 comment is the risk the advisory model already accepts.
+
+## 6. Amendment, 2026-12-22: the adversarial pass's own `block`
+
+R1 first excluded a `block` finding in any lens, the quality lens included. The quality lens prompt
+(`.github/asdd/agents/review-quality.md`) allows `block` for "a net-negative change", and the adversarial pass now
+uses it for its design objections. On #364 and #400 code, security and spec were all ok, the only objection was the
+adversarial pass's "a careful maintainer would block this because ...", and the status went red, the outcome this
+spec exists to prevent. A `block` from the quality lens is therefore treated like its `warn`: the objection is
+posted in full and named in the status description, and the state stays `success`. A `block` in the code, security
+or spec lens, a security `block`, and every other R2 case keep their failure. A `warn` from the security lens still
+fails the status, as R1 says.
+
