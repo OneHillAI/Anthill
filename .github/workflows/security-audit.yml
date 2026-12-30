@@ -47,13 +47,15 @@ jobs:
       - name: pip-audit - fail on any known CVE
         # --skip-editable: anthill itself has no PyPI entry to check.
         # --desc on: print the CVE description inline for triage.
-        # No --ignore-vuln: the one old exception (PYSEC-2026-1325, ecdsa, pulled in only by python-jose) went
-        #   away with the move to PyJWT. Add one only with a written reason, and keep it identical to
-        #   pr-validation.yml.
+        # One documented exception, identical to pr-validation.yml. 
+        #   CVE-2026-137940 (Pillow ImageMath: INT32_MIN divided by -1 crashes the process) is ignored: no fixed
+        #   Pillow exists yet (checked 2026-12-29), and the flaw is only reachable through PIL.ImageMath, which neither
+        #   anthill/ nor any installed dependency calls (anthill imports only Image, ImageDraw and ImageFont).
+        #   Remove the ignore as soon as a fixed Pillow ships, and keep this list identical in both audit workflows.
         shell: bash
         run: |
           AUDIT_EXIT=0
-          pip-audit --skip-editable --desc on 2>&1 | tee /tmp/audit.txt || AUDIT_EXIT=$?
+          pip-audit --skip-editable --desc on --ignore-vuln CVE-2026-137940 2>&1 | tee /tmp/audit.txt || AUDIT_EXIT=$?
           {
             echo "## Dependency CVE audit"
             echo '```'
