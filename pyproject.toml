@@ -35,7 +35,7 @@ dependencies = [
     "platformdirs>=4.0,<5",  # cross-platform per-user data dir (desktop.py data_dir); macOS path unchanged
     "pyyaml>=6.0,<7",  # OKF (Open Knowledge Format) frontmatter for the wiki interchange layer (wiki/okf.py)
     "aiofiles>=23,<26",
-    "pypdf>=6.8,<7",  # embedded-image extraction for Anthill's local scanned-PDF vision fallback
+    "pypdf>=7.4.2,<8",  # embedded-image extraction for Anthill's local scanned-PDF vision fallback; 7.4.2 has the 2026 security fixes
     "pypdfium2>=5,<6",  # bounded local rendering for native PDF vector graphics
     # lxml 6.2.0 stops passing namespace prefixes to parser targets, so BeautifulSoup's XML builder drops
     # the `w:` prefixes of word/document.xml. MarkItDown rewrites every .docx through BeautifulSoup before
