@@ -210,10 +210,13 @@ jobs:
         # --desc on prints the CVE description inline for easier triage.
         # The step fails if any unfixed CVE is found in a direct or transitive dependency.
         #
-        # There are no documented exceptions. The one old exception (PYSEC-2026-1325, ecdsa, which only
-        # python-jose pulled in) went away when session tokens moved to PyJWT. Add an --ignore-vuln only with
-        # a written reason.
-        run: pip-audit --skip-editable --desc on
+        # One documented exception. 
+        # CVE-2026-137940 (Pillow ImageMath: INT32_MIN divided by -1 crashes the process) is ignored: no fixed
+        # Pillow exists yet (checked 2026-12-29), and the flaw is only reachable through PIL.ImageMath, which neither
+        # anthill/ nor any installed dependency calls (anthill imports only Image, ImageDraw and ImageFont).
+        # Remove the ignore as soon as a fixed Pillow ships, and keep this list identical in both audit workflows.
+        # Add an --ignore-vuln only with a written reason.
+        run: pip-audit --skip-editable --desc on --ignore-vuln CVE-2026-137940
 
   security:
     name: SAST & license audit
